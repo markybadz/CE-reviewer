@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+			<key>Icon</key>
+			<data>
+			iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAHEElE
+			QVR4nO3da2xTZRjA8bdr113blW0MVy4bc7BFxhwgJnhDGChKjOIl
+			YuRi4iWaaFQkGqOSeENjwA/GRBKMtxiDRuWLEi8T0KhEiDAGyEAH
+			jDGGbB2ju5eO+WGJGvQ5bLQ957yn/99Hero9590/57Q9bXEVLd+i
+			gP+TYvUAsC/igIg4ICIOiIgDIuKAiDggIg6IiAMi4oCIOCAiDoiI
+			AyLigIg4ICIOiIgDIuKAiDggIg6IiAMi4oCIOCAiDoiIAyLigIg4
+			ICIOiIgDIuKAiDggIg6IiAMi4oCIOCAiDoiIAyLigIg4ICIOiIgD
+			IuKAiDggIg6IiAMi4oCIOCAiDog8Vg8QTy6XqijyTS/1Ty32TSjI
+			COam5WR50lNTXC5XZ2+0szfadvrMgebu+qau2kOddYfDg4NWT2xv
+			Lmf8T02Tx2YtmRtcMGN0QcA7zLu0no58VxvauO3PX+o7pG2mXezf
+			+Nz0+IyolFKq+untDS09cfyBCaX9kaNsXNZTd5TMvTRvpHccneNd
+			PLtw8ezCfY1db3159IvtJxMxntY0jsPjdj12S/FDCye4U1yx/Jwp
+			Rdkrbi0mjv/SNY5cX+r6RytmlOZYPYiTaRnHmEDax09XFY/JsHoQ
+			h9Pvqaw/0/PBykrKMIF+R46195WXjcs672Z7GztrdoV++u1US3t/
+			WzjiTnHl+715/tSqEv/VFaMunxzISnebMK3WNItj8ezC+dPzjbc5
+			dKLn5Q0N39WGzvn37r7expO9O/8Iv/PNsQyv++ZZBQ/eOCGWI9D6
+			r5pe3tBwwXe3P53i8GV4nry9xHibLXWhh97c1xc5a7xZb2Rgw/ct
+			n/544u45wZW3TYzfjI6iUxzL543N9aUabLB5d+iBN/ZGB4b7wmd0
+			YPD9muZvdrY9fFNRPAZ0Gm0ekHrcrmXVYw02aAtHVr5dP/wy/tbS
+			3v/M+wdjGM2xtIljVnnA+KXxFz76o73zjGnzJANt4rjO8HHoiVP9
+			m3a0mjZMktAmjpllAYNbP/6h5QJOKDCmRxwZXvekYKbBBtv2d5g1
+			SxLR49nK+NHpBlfXBs4O1h3uNHOeIfcvGH//gvHD3/76Z3ccONad
+			uHniTo8jRzAvzeDW46H+nv4B04ZJHnrEkZNp9PJGRzdPUhJCjzjS
+			vUZzhnuipk2SVPSIwxhvBU0QPeIwvlaSk6XHw2rt6BGH8YmDOBJE
+			j2U93t5ncGswNz3D6+6NmP2ExfGX7PU4cjS19p2VH1l43K7KEp+Z
+			8yQJPeLo6R/4vdno4x6zygNmzZJE9IhDKbXj4GmDW++8pjDGDyjg
+			v7SJ4+udbQa3Fuam3TBztGnDJAlt4ti2/9TJjojBBqvuKh2VbfRC
+			KkZKmziiA4Mfbm422KAg4H3t3jKPe8Qnl4tGpb20bHIMozmWNnEo
+			pd6raTZ+r9f8afnrHqlISx3uTrlTXEurx367euYVlwTiMJ/j6BRH
+			uCe65rPDxtvMq8r78vnL5lSe53PVaakpt191Uc3qmS8uneTL0OPF
+			HvNpti4fbT1eXZVXXWX0ty8NZr67YuqeI/98qCnUGXGnuHJ9qfl+
+			76UTfVdOGTWrPJAdcxMjfT+HUuqHPe3L1tbF+HtNo1kcSqkn1td/
+			+sy0UsM3himlphb7phb7Hl9UbMpQzqTTaWVIR/eZpWt2H23ttXoQ
+			59MvDqVUS3v/ohd31TaErR7E4bSMQykVCkfueKV23aajBtdcECNd
+			41BKnYmeffWTQwtX/fr9nvZYfs6+xq7XNx6J01COot8D0nPsb+pa
+			vraufHz2kjnBBZfl5/tH8IVxm3eHPv/Z6AvjkpxDvk1wiMulKif6
+			Z5T6pxRlFxVkBHPT/JmedK9bKdXVF+3sGWgLRw4c665v6trFV00O
+			g6PiQHxp/JgDiUYcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TE
+			ARFxQEQcEBEHRGa8E+zIe9ea8FuSTfE9WxP9KzhyQEQcEBEHRMQB
+			EXFARBwQEQdExAERcUBEHBARB0S2+Kzs3xdfTLheYHO2WgqOHBBZ
+			H8e/r9km+fVbuy2F9XGcww6LYgkb7rjFcdhwRezD8sWxMg5p5y1f
+			FPPZcylsd1oZklR92HZnLYvDtitiNxYulE2PHCpp6rHzbloTh51X
+			xIasWi77HjlUEjRk8x20II4RrYjNly8W9l8Hs+Nw8B870cxfOluf
+			VoY4sictdsrUOC54RbRYyuHTZR00OHLAKubFEWP1jjl4aLQOtniz
+			D+yJ0wpExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdE
+			xAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBE
+			HBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TE
+			ARFxQEQcEBEHRH8BRDzKkNg5LbgAAAAASUVORK5CYII=
+			</data>
+			<key>IsRemovable</key>
+			<true/>
+			<key>Label</key>
+			<string>CE Reviewer</string>
+			<key>PayloadDescription</key>
+			<string>Adds CE Reviewer to the Home Screen.</string>
+			<key>PayloadDisplayName</key>
+			<string>CE Reviewer</string>
+			<key>PayloadIdentifier</key>
+			<string>io.github.markybadz.cereviewer.webclip</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadUUID</key>
+			<string>E322FFEE-8006-4BD6-9FF8-A9B94DDA851A</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Precomposed</key>
+			<true/>
+			<key>URL</key>
+			<string>https://markybadz.github.io/CE-reviewer/</string>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Installs the CE Board Exam Reviewer as a Home Screen app on iPhone or iPad. It only adds an app icon; it does not change any settings.</string>
+	<key>PayloadDisplayName</key>
+	<string>CE Reviewer (Home Screen app)</string>
+	<key>PayloadIdentifier</key>
+	<string>io.github.markybadz.cereviewer</string>
+	<key>PayloadOrganization</key>
+	<string>CE Reviewer</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>D452D2D2-0304-4714-B704-8D196211FD78</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

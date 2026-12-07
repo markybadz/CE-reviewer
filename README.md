@@ -15,6 +15,12 @@ A practice app for the Philippine Civil Engineering licensure exam. It covers th
 
 ## Install on a phone (free)
 
+Install page with both files: **https://markybadz.github.io/CE-reviewer/install/**
+
+- Android: `CE-Reviewer.apk` (from GitHub Releases)
+- iPhone/iPad: `install/CE-Reviewer-iOS.mobileconfig`, a Home Screen profile that adds the app icon (open in Safari → Settings → Profile Downloaded → Install). A real `.ipa` would need a paid Apple Developer account and the App Store.
+
+
 The app is a Progressive Web App, so it installs from the browser on any Android brand or iPhone, with no app store and no cost. Once installed it opens full screen and works offline.
 
 - **Android (Samsung, Xiaomi, Oppo, Vivo, realme, etc.)**: open the app link in Chrome, then tap **Install** on the banner (or ⋮ menu → **Install app / Add to Home screen**).
