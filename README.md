@@ -22,9 +22,16 @@ The app is a Progressive Web App, so it installs from the browser on any Android
 
 Installing needs the app served over HTTPS (for example GitHub Pages or Netlify). Opening `index.html` directly from disk works for studying but can't be installed.
 
+## Releasing an update
+
+1. Change the number in `version.js` (for example `1.1.0` → `1.2.0`).
+2. Push to `main`.
+
+That's it. The website shows open copies an **"A new version is ready – Refresh"** bar, the offline cache switches to the new version, and GitHub builds a new APK published as release `v1.2.0`. The Android app checks the latest release when it opens and offers **Download** when a newer version exists. Pushing without a version bump still updates the website content and rebuilds the APK under the same release.
+
 ## Android APK
 
-Every push to `main` builds an Android app with Capacitor (`.github/workflows/android-apk.yml`) and publishes it as the **latest** release:
+Every push to `main` builds an Android app with Capacitor (`.github/workflows/android-apk.yml`) and publishes it as a release tagged with the version from `version.js`:
 
 https://github.com/markybadz/CE-reviewer/releases/latest/download/CE-Reviewer.apk
 
