@@ -21,6 +21,30 @@
   function save() { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
   let store = load();
 
+  // In-progress session, saved after every tap so it survives the phone closing the app.
+  const QUIZ_KEY = "ce-reviewer-quiz";
+  const BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
+  function saveQuiz() {
+    if (!quiz) return;
+    try {
+      localStorage.setItem(QUIZ_KEY, JSON.stringify(Object.assign({}, quiz, {
+        items: quiz.items.map((it) => ({ id: it.q.id, gq: it.q.generated ? it.q : undefined, order: it.order, picked: it.picked, checked: !!it.checked, flag: !!it.flag, recorded: !!it.recorded })),
+      })));
+    } catch (_) { /* storage full: ignore */ }
+  }
+  function loadQuiz() {
+    try {
+      const s = JSON.parse(localStorage.getItem(QUIZ_KEY));
+      if (!s || !Array.isArray(s.items)) return null;
+      // Random-number questions change on every load, so a saved session keeps its own copy of them.
+      s.items = s.items.filter((it) => it.gq || BY_ID.has(it.id)).map((it) => Object.assign({}, it, { q: it.gq || BY_ID.get(it.id) }));
+      if (!s.items.length) return null;
+      s.i = Math.min(s.i || 0, s.items.length - 1);
+      return s;
+    } catch (_) { return null; }
+  }
+  const clearQuiz = () => localStorage.removeItem(QUIZ_KEY);
+
   // ---------- helpers ----------
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function shuffle(a) {
@@ -127,11 +151,55 @@
       progress: next ? (xp - base) / (next[0] - base) : 1, done: entries.length };
   }
 
+  // ---------- sub-subjects ----------
+  // Each board subject splits into the areas reviewees study separately. A question's area comes from
+  // q.area when set, otherwise from its topic; anything unmatched falls into the subject's first area.
+  const AREAS = {
+    MSTE: [
+      ["Algebra", /algebra|logarithm|exponent|quadratic|radical|variation|progression|series|word problem|work problem|motion problem|percent|inequalit|function|number|digit|age problem|mixture|clock/i],
+      ["Trigonometry", /trigonometr|heights|spherical/i],
+      ["Geometry", /geometr|area|volume|polyhedr|solid|circle|conic|parabola|ellipse|hyperbola|polar|vector/i],
+      ["Calculus", /calculus|differential|integral|derivative|limit|maxima|minima|related rate/i],
+      ["Probability & Statistics", /probabilit|statistic|permutation|combination|bayes|mean|variance/i],
+      ["Other Math & Physics", /physics|dynamics|kinematic|numerical|matri|complex|mechanic/i],
+      ["Engineering Economy", /econom|interest|annuit|depreciation|break-?even|bond|cost/i],
+      ["Surveying", /survey|leveling|levelling|taping|bearing|traverse|stadia|curve(?!s? ?–? ?(spiral|vertical))|area by|earthwork volume/i],
+      ["Transportation", /transport|highway|traffic|pavement|sight distance|spiral|vertical curve|port|harbor|airport|accident|dilemma|grade/i],
+      ["Construction Management", /construction|project management|cpm|pert|scheduling|contract/i],
+    ],
+    HGE: [
+      ["Hydraulics", /fluid|hydraul|buoyan|open channel|manning|orifice|weir|pipe|coastal|wave|groundwater|hydrolog|pump|water hammer|flow|pressure on/i],
+      ["Geotechnical", /soil|atterberg|stress|permeab|earth pressure|consolidat|bearing capacity|shear strength|compaction|foundation|pile|slope|geotech|seepage|settlement/i],
+    ],
+    PSAD: [
+      ["Mechanics & Strength", /mechanic|strength of materials|statics|friction|truss|\bstress|torsion|centroid|moment of inertia/i],
+      ["Structural Design", /beam|column|reinforced|prestress|steel|connection|retaining|load|footing|slab|timber|structural|seismic|wind/i],
+      ["Construction", /construction|concrete|earthwork|formwork|estimat/i],
+    ],
+  };
+  const FALLBACK = { MSTE: "Other Math & Physics" };
+  const areaCache = new Map();
+  function areaOf(q) {
+    if (areaCache.has(q.id)) return areaCache.get(q.id);
+    const list = AREAS[q.subject] || [];
+    let a = q.area && list.some(([n]) => n === q.area) ? q.area : null;
+    // Check the topic's first part ("Surveying – Curves" -> "Surveying") before the whole topic.
+    const head = String(q.topic || "").split(/\s[–-]\s/)[0];
+    if (!a) { const m = list.find(([, re]) => re.test(head)) || list.find(([, re]) => re.test(q.topic || "")); a = m ? m[0] : FALLBACK[q.subject] || (list[0] ? list[0][0] : "General"); }
+    areaCache.set(q.id, a);
+    return a;
+  }
+  function tally(qs) {
+    const t = { total: qs.length, seen: 0, attempts: 0, correct: 0 };
+    qs.forEach((q) => { const a = store.attempts[q.id]; if (a) { t.seen++; t.attempts += a.seen; t.correct += a.correct; } });
+    return t;
+  }
+  const accText = (t) => (t.attempts ? pct(t.correct, t.attempts) + "%" : "–");
 
   const missedIds = () => Object.keys(store.attempts).filter((id) => store.attempts[id].lastCorrect === false);
 
   // ---------- state ----------
-  let setup = { subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all", difficulty: "any" };
+  let setup = { closed: [], subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all", difficulty: "any" };
   const SOURCE_FILTERS = {
     all: ["All questions", () => true],
     recent: ["Recent past boards (2018–2025)", (q) => /20(1[89]|2\d)/.test(q.source || "")],
@@ -144,6 +212,28 @@
   let timerId = null;
 
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  const secondsLeft = () => Math.max(0, Math.round((quiz.deadline - Date.now()) / 1000));
+  function startTimer() {
+    stopTimer();
+    if (!quiz || quiz.mode !== "exam") return;
+    const tick = () => {
+      const left = secondsLeft();
+      const t = document.querySelector(".timer");
+      if (t) { t.textContent = fmtTime(left); t.classList.toggle("low", left < 60); }
+      if (left <= 0) finishQuiz();
+    };
+    timerId = setInterval(tick, 1000);
+  }
+  function resumeQuiz() {
+    const s = loadQuiz();
+    if (!s) { clearQuiz(); return renderHome(); }
+    quiz = s;
+    if (quiz.pausedLeft != null) { quiz.deadline = Date.now() + quiz.pausedLeft * 1000; delete quiz.pausedLeft; }
+    if (quiz.mode === "exam" && secondsLeft() <= 0) return finishQuiz();
+    pushView("quiz");
+    startTimer();
+    renderQuestion(true);
+  }
 
   // ---------- views ----------
   function renderHome() {
@@ -159,7 +249,19 @@
     const tracks = ["ALL", ...Object.keys(SUBJECTS)];
     const lv = levelInfo("ALL");
     const subjLv = Object.keys(SUBJECTS).map((c) => [c, levelInfo(c), weeklyStreak(c)]);
+    const paused = loadQuiz();
+    const pausedAnswered = paused ? paused.items.filter((it) => it.picked !== null).length : 0;
     app.innerHTML = `
+      ${paused ? `<div class="card weekly resume">
+        <div>
+          <strong>Continue where you left off</strong>
+          <div class="muted small">${paused.weekly ? "Weekly challenge" : paused.mode === "exam" ? "Mock exam" : "Practice"} · item ${paused.i + 1} of ${paused.items.length} · ${pausedAnswered} answered${paused.mode === "exam" ? ` · ${fmtTime(paused.pausedLeft != null ? paused.pausedLeft : Math.max(0, Math.round((paused.deadline - Date.now()) / 1000)))} left` : ""}</div>
+        </div>
+        <div class="actions tight">
+          <button class="btn" id="resume">Continue</button>
+          <button class="link" id="discard">Discard</button>
+        </div>
+      </div>` : ""}
       <div class="card level">
         <div class="lvl-badge">${lv.level}</div>
         <div class="lvl-body">
@@ -191,32 +293,51 @@
         <button class="btn" id="weekly">${wkDone ? "Retake" : "Start"}</button>
       </div>
 
-      <h2>Start a review session</h2>
-      <p class="sub">${QUESTIONS.length} questions across the three CE board exam subjects.</p>
+      <h2>Study by subject</h2>
+      <p class="sub">Tap a subject or topic to start. Uses ${setup.mode === "exam" ? "Mock exam" : "Practice"} · ${setup.count} items <a href="#settings" class="inline-link">(change)</a></p>
+      ${Object.entries(SUBJECTS).map(([code, name]) => {
+        const qs = QUESTIONS.filter((q) => q.subject === code);
+        const t = tally(qs);
+        const areas = (AREAS[code] || []).map(([a]) => [a, qs.filter((q) => areaOf(q) === a)]).filter(([, l]) => l.length);
+        return `<details class="card subj-block" ${setup.closed.includes(code) ? "" : "open"} data-block="${code}">
+          <summary>
+            <span><span class="code">${code}</span> <span class="subj-name">${esc(name)}</span></span>
+            <span class="muted small">${t.total} questions · ${t.seen} done · ${accText(t)}</span>
+          </summary>
+          <button class="area-row all" data-area="${code}|">
+            <span class="area-name">All ${code} topics</span>
+            <span class="meter" aria-hidden="true"><span style="width:${pct(t.seen, t.total)}%"></span></span>
+            <span class="muted small">${t.total}</span>
+          </button>
+          ${areas.map(([a, l]) => { const at = tally(l); return `
+          <button class="area-row" data-area="${code}|${esc(a)}" aria-label="${esc(a)}: ${at.total} questions, ${at.seen} done, accuracy ${accText(at)}">
+            <span class="area-name">${esc(a)}</span>
+            <span class="meter" aria-hidden="true"><span style="width:${pct(at.seen, at.total)}%"></span></span>
+            <span class="muted small">${at.seen}/${at.total} · ${accText(at)}</span>
+          </button>`; }).join("")}
+        </details>`;
+      }).join("")}
 
+      <h2 id="settings">Session settings</h2>
+      <p class="sub">For a mixed session, pick subjects here and tap Start.</p>
       <div class="grid">
         ${Object.entries(SUBJECTS).map(([code, name]) => `
-          <button class="card subject ${setup.subjects.includes(code) ? "sel" : ""}" data-subj="${code}">
+          <button class="card subject ${setup.subjects.includes(code) ? "sel" : ""}" data-subj="${code}" aria-pressed="${setup.subjects.includes(code)}">
             <div class="code">${code}</div>
             <div>${esc(name)}</div>
             <div class="count">${counts[code] || 0} questions</div>
           </button>`).join("")}
       </div>
 
-      ${IS_APK ? "" : `<div class="card apk">
-        <div><strong>Get the app</strong><div class="muted small">Android (.apk) and iPhone versions. Free, works offline.</div></div>
-        <a class="btn" href="install/">Install on your phone</a>
-      </div>`}
-
       <div class="card">
         <label class="row">Mode
           <select id="mode">
-            <option value="practice" ${setup.mode === "practice" ? "selected" : ""}>Practice: see the answer after each item</option>
-            <option value="exam" ${setup.mode === "exam" ? "selected" : ""}>Mock exam: timed, answers at the end</option>
+            <option value="practice" ${setup.mode === "practice" ? "selected" : ""}>Practice: answer shown after each item</option>
+            <option value="exam" ${setup.mode === "exam" ? "selected" : ""}>Mock exam: timed, answers at end</option>
           </select>
         </label>
         <label class="row">Number of items
-          <input id="count" type="number" min="1" max="${QUESTIONS.length}" value="${setup.count}" />
+          <input id="count" type="number" inputmode="numeric" min="1" max="${QUESTIONS.length}" value="${setup.count}" />
         </label>
         <label class="row">Questions from
           <select id="source">
@@ -230,7 +351,7 @@
           </select>
         </label>
         <label class="row" id="timeRow" ${setup.mode === "exam" ? "" : "hidden"}>Minutes per item
-          <input id="mpi" type="number" min="1" max="10" value="${setup.minutesPerItem}" />
+          <input id="mpi" type="number" inputmode="numeric" min="1" max="10" value="${setup.minutesPerItem}" />
         </label>
         <label class="row">
           <input id="missedOnly" type="checkbox" ${setup.missedOnly ? "checked" : ""} ${missed ? "" : "disabled"} />
@@ -239,7 +360,12 @@
         <div class="actions">
           <button class="btn" id="start">Start</button>
         </div>
-      </div>`;
+      </div>
+
+      ${IS_APK ? "" : `<div class="card apk">
+        <div><strong>Get the app</strong><div class="muted small">Android (.apk) and iPhone versions. Free, works offline.</div></div>
+        <a class="btn" href="install/">Install on your phone</a>
+      </div>`}`;
 
     app.querySelectorAll("[data-subj]").forEach((el) => el.addEventListener("click", () => {
       const c = el.dataset.subj;
@@ -252,19 +378,38 @@
     app.querySelector("#count").addEventListener("change", (e) => { setup.count = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#mpi").addEventListener("change", (e) => { setup.minutesPerItem = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#missedOnly").addEventListener("change", (e) => { setup.missedOnly = e.target.checked; });
-    app.querySelector("#start").addEventListener("click", startQuiz);
+    app.querySelector("#start").addEventListener("click", () => startQuiz());
     app.querySelector("#weekly").addEventListener("click", startWeekly);
+    app.querySelectorAll("[data-area]").forEach((el) => el.addEventListener("click", () => {
+      const [subj, area] = el.dataset.area.split("|");
+      startQuiz((q) => q.subject === subj && (!area || areaOf(q) === area));
+    }));
+    app.querySelectorAll("[data-block]").forEach((d) => d.addEventListener("toggle", () => {
+      const c = d.dataset.block;
+      setup.closed = d.open ? setup.closed.filter((x) => x !== c) : [...new Set([...setup.closed, c])];
+    }));
+    const cl = app.querySelector(".inline-link");
+    if (cl) cl.addEventListener("click", (e) => { e.preventDefault(); app.querySelector("#settings").scrollIntoView({ behavior: "smooth" }); });
+    const r = app.querySelector("#resume");
+    if (r) {
+      r.addEventListener("click", resumeQuiz);
+      app.querySelector("#discard").addEventListener("click", (e) => {
+        if (!e.target.dataset.confirm) { e.target.dataset.confirm = "1"; e.target.textContent = "Tap again to discard"; return; }
+        clearQuiz(); renderHome();
+      });
+    }
     app.querySelectorAll("[data-wdiff]").forEach((b) => b.addEventListener("click", () => { weeklyDiff = b.dataset.wdiff; renderHome(); }));
     app.querySelectorAll("[data-track]").forEach((b) => b.addEventListener("click", () => { weeklyTrack = b.dataset.track; renderHome(); }));
   }
 
-  function startQuiz() {
-    let pool = QUESTIONS.filter((q) => setup.subjects.includes(q.subject) && SOURCE_FILTERS[setup.source][1](q)
+  function startQuiz(match) {
+    let pool = QUESTIONS.filter((q) => (match ? match(q) : setup.subjects.includes(q.subject)) && SOURCE_FILTERS[setup.source][1](q)
       && (setup.difficulty === "any" || diffOf(q) === setup.difficulty));
     if (setup.missedOnly) {
       const m = new Set(missedIds());
       pool = pool.filter((q) => m.has(q.id));
     }
+    if (!match && !setup.subjects.length) { alertBox("Pick at least one subject first."); return; }
     if (!pool.length) { alertBox("No questions match. Try another subject or source."); return; }
 
     startSession(shuffle(pool).slice(0, setup.count), setup.mode, setup.minutesPerItem, {});
@@ -273,42 +418,41 @@
   function startSession(questions, mode, minutesPerItem, extra) {
     const items = questions.map((q) => {
       const order = shuffle(q.choices.map((_, i) => i));
-      return { q, order, picked: null };
+      return { q, order, picked: null, checked: false };
     });
     quiz = Object.assign({
-      mode, items, i: 0, revealed: false,
-      secondsLeft: mode === "exam" ? items.length * minutesPerItem * 60 : null,
+      mode, items, i: 0,
+      deadline: mode === "exam" ? Date.now() + items.length * minutesPerItem * 60000 : null,
       startedAt: Date.now(),
     }, extra);
-    if (quiz.mode === "exam") {
-      timerId = setInterval(() => {
-        quiz.secondsLeft--;
-        const t = document.querySelector(".timer");
-        if (t) { t.textContent = fmtTime(Math.max(0, quiz.secondsLeft)); t.classList.toggle("low", quiz.secondsLeft < 60); }
-        if (quiz.secondsLeft <= 0) finishQuiz();
-      }, 1000);
-    }
-    renderQuestion();
+    pushView("quiz");
+    startTimer();
+    renderQuestion(true);
   }
 
   function alertBox(msg) {
     const p = document.createElement("p");
     p.className = "card no";
     p.textContent = msg;
+    p.setAttribute("role", "alert");
     app.prepend(p);
+    window.scrollTo(0, 0);
   }
 
-  function renderQuestion() {
+  function renderQuestion(newItem) {
+    saveQuiz();
     const it = quiz.items[quiz.i];
     const n = quiz.items.length;
-    const reveal = quiz.mode === "practice" && quiz.revealed;
+    const reveal = quiz.mode === "practice" && !!it.checked;
+    const answered = quiz.items.filter((x) => x.picked !== null).length;
+    const flagged = quiz.items.filter((x) => x.flag).length;
 
     app.innerHTML = `
-      <div class="progress"><div style="width:${pct(quiz.i, n)}%"></div></div>
+      <div class="progress" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${quiz.i}"><div style="width:${pct(quiz.i, n)}%"></div></div>
       <div class="card">
         <div class="qhead">
           <span>${quiz.weekly ? "🏆 Weekly · " : ""}Item ${quiz.i + 1} of ${n} · <span class="tag">${it.q.subject}</span> <span class="tag diff-${diffOf(it.q)}">${DIFFS[diffOf(it.q)][0]}</span> <span class="tag">${esc(it.q.topic)}</span>${it.q.source ? ` <span class="tag">${esc(it.q.source)}</span>` : ""}</span>
-          ${quiz.mode === "exam" ? `<span class="timer">${fmtTime(quiz.secondsLeft)}</span>` : ""}
+          ${quiz.mode === "exam" ? `<span class="timer" role="timer" aria-label="Time left">${fmtTime(secondsLeft())}</span>` : ""}
         </div>
         <p class="stem">${esc(it.q.q)}</p>
         ${it.order.map((ci, pos) => {
@@ -317,43 +461,104 @@
             if (ci === it.q.answer) cls += " right";
             else if (ci === it.picked) cls += " wrong";
           } else if (ci === it.picked) cls += " picked";
-          return `<button class="${cls}" data-ci="${ci}" ${reveal ? "disabled" : ""}><span class="key">${LETTERS[pos]}.</span>${esc(it.q.choices[ci])}</button>`;
+          return `<button class="${cls}" data-ci="${ci}" aria-pressed="${ci === it.picked}" ${reveal ? "disabled" : ""}><span class="key">${LETTERS[pos]}.</span>${esc(it.q.choices[ci])}</button>`;
         }).join("")}
-        ${reveal ? `<div class="solution"><strong>${it.picked === it.q.answer ? "Correct." : "Not quite."}</strong> ${esc(it.q.solution)}</div>` : ""}
+        ${reveal ? `<div class="solution" role="status"><strong>${it.picked === it.q.answer ? "Correct." : "Not quite."}</strong> ${esc(it.q.solution)}</div>` : ""}
         <div class="actions">
           ${quiz.i > 0 && quiz.mode === "exam" ? `<button class="btn ghost" id="prev">Previous</button>` : ""}
-          ${quiz.mode === "practice" && !reveal ? `<button class="btn" id="check" ${it.picked === null ? "disabled" : ""}>Check answer</button>` : ""}
+          ${quiz.mode === "exam" ? `<button class="btn ghost flag-btn ${it.flag ? "on" : ""}" id="flag" aria-pressed="${!!it.flag}">${it.flag ? "⚑ Flagged" : "⚑ Flag"}</button>` : ""}
+          ${quiz.mode === "practice" && !reveal ? `<span class="muted small hint">Tap a choice to see the answer</span>` : ""}
           ${quiz.mode === "exam" || reveal ? `<button class="btn" id="next">${quiz.i === n - 1 ? "Finish" : "Next"}</button>` : ""}
           <button class="btn ghost" id="quit">End session</button>
         </div>
-      </div>`;
+      </div>
+      ${quiz.mode === "exam" ? `<div class="card qgrid-card">
+        <div class="muted small">${answered} of ${n} answered${flagged ? ` · ${flagged} flagged` : ""} · tap a number to jump</div>
+        <div class="qgrid">${quiz.items.map((x, k) => `<button class="qnum${k === quiz.i ? " cur" : ""}${x.picked !== null ? " ans" : ""}${x.flag ? " flag" : ""}" data-jump="${k}" aria-label="Item ${k + 1}${x.picked !== null ? ", answered" : ""}${x.flag ? ", flagged" : ""}"${k === quiz.i ? ' aria-current="true"' : ""}>${k + 1}</button>`).join("")}</div>
+      </div>` : ""}`;
+    if (newItem) window.scrollTo(0, 0);
 
     app.querySelectorAll("[data-ci]").forEach((el) => el.addEventListener("click", () => {
       it.picked = parseInt(el.dataset.ci, 10);
+      if (quiz.mode === "practice") {
+        // Practice: show the answer right away and save the result to progress.
+        it.checked = true;
+        recordAttempt(it);
+        renderQuestion();
+        const sol = app.querySelector(".solution");
+        if (sol) sol.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        return;
+      }
       renderQuestion();
+      const nx = app.querySelector("#next");
+      if (nx) nx.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }));
     const on = (id, fn) => { const el = app.querySelector(id); if (el) el.addEventListener("click", fn); };
-    on("#check", () => { quiz.revealed = true; renderQuestion(); });
+    on("#flag", () => { it.flag = !it.flag; renderQuestion(); });
+    app.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => {
+      quiz.i = parseInt(b.dataset.jump, 10); renderQuestion(true);
+    }));
     on("#next", () => {
-      if (quiz.i === n - 1) return finishQuiz();
-      quiz.i++; quiz.revealed = false; renderQuestion();
+      if (quiz.i === n - 1) {
+        const left = quiz.mode === "exam" ? n - answered : 0;
+        const warn = [left ? `${left} unanswered` : "", quiz.mode === "exam" && flagged ? `${flagged} flagged` : ""].filter(Boolean).join(", ");
+        if (warn && !confirmTap(app.querySelector("#next"), `${warn}. Tap again to finish`)) return;
+        return finishQuiz();
+      }
+      quiz.i++; renderQuestion(true);
     });
-    on("#prev", () => { quiz.i--; renderQuestion(); });
-    on("#quit", finishQuiz);
+    on("#prev", () => { quiz.i--; renderQuestion(true); });
+    on("#quit", () => {
+      const left = n - answered;
+      if (confirmTap(app.querySelector("#quit"), quiz.mode === "exam" && left ? `${left} unanswered. Tap again to end` : "Tap again to end")) finishQuiz();
+    });
+  }
+
+  // Two-tap confirm: first tap changes the label, second tap within 4 s goes ahead.
+  function confirmTap(btn, label) {
+    if (btn.dataset.confirm) return true;
+    btn.dataset.confirm = "1";
+    const old = btn.textContent;
+    btn.textContent = label;
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.confirm; btn.textContent = old; } }, 4000);
+    return false;
+  }
+
+  // Keyboard shortcuts on computers: 1-4 or A-D pick, Enter checks or goes next, arrows move in mock exams.
+  document.addEventListener("keydown", (e) => {
+    if (!quiz || e.ctrlKey || e.metaKey || e.altKey || /input|select|textarea/i.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    const idx = "1234".indexOf(k) >= 0 ? "1234".indexOf(k) : "abcd".indexOf(k);
+    const click = (sel) => { const el = app.querySelector(sel); if (el && !el.disabled) { e.preventDefault(); el.click(); return true; } return false; };
+    if (idx >= 0) click(`.choice:nth-of-type(${idx + 1})`);
+    else if (k === "enter" && e.target.tagName !== "BUTTON") click("#next");
+    else if (k === "f") click("#flag");
+    else if (k === "arrowright" && quiz.mode === "exam" && quiz.i < quiz.items.length - 1) click("#next");
+    else if (k === "arrowleft") click("#prev");
+  });
+
+  // Add one item's result to progress, once. Practice items are saved as soon as they're answered.
+  function recordAttempt(it, noSave) {
+    if (it.recorded) return;
+    const ok = it.picked === it.q.answer;
+    const a = store.attempts[it.q.id] || { seen: 0, correct: 0 };
+    a.seen++; if (ok) a.correct++;
+    a.lastCorrect = ok;
+    store.attempts[it.q.id] = a;
+    it.recorded = true;
+    if (!noSave) save();
   }
 
   function finishQuiz() {
     stopTimer();
+    clearQuiz();
     if (!quiz) return renderHome();
-    const answered = quiz.items.filter((it) => it.picked !== null || quiz.mode === "exam");
+    // Practice: count only items whose answer was checked. Mock exam: every item counts.
+    const answered = quiz.items.filter((it) => quiz.mode === "exam" || it.checked);
     let correct = 0;
     answered.forEach((it) => {
-      const ok = it.picked === it.q.answer;
-      if (ok) correct++;
-      const a = store.attempts[it.q.id] || { seen: 0, correct: 0 };
-      a.seen++; if (ok) a.correct++;
-      a.lastCorrect = ok;
-      store.attempts[it.q.id] = a;
+      if (it.picked === it.q.answer) correct++;
+      recordAttempt(it, true);
     });
     const total = quiz.mode === "exam" ? quiz.items.length : answered.length;
     if (total) {
@@ -376,13 +581,16 @@
       weeklyNote = `Weekly challenge ${quiz.weekly.replace(":", " · ").replace("@", " · ")}: best ${store.weekly[quiz.weekly].correct}/${total} · streak ${weeklyStreak(quiz.weeklyTrack)} week(s) · +${after.xp - before.xp} XP`
         + (after.level > before.level ? ` · Level up! ${trackName} Level ${after.level}: ${after.name}` : ` · ${trackName} Level ${after.level}: ${after.name}`);
     }
-    renderResults(answered, correct, total, weeklyNote);
     quiz = null;
+    history.replaceState({ v: "results" }, "");
+    renderResults(answered, correct, total, weeklyNote);
   }
 
   function renderResults(items, correct, total, note) {
     const score = pct(correct, total);
     const passed = score >= PASSING;
+    const wrong = items.filter((it) => it.picked !== it.q.answer);
+    window.scrollTo(0, 0);
     app.innerHTML = `
       <div class="card">
         <h2>Session result</h2>
@@ -390,23 +598,29 @@
         <p class="muted">${correct} of ${total} correct · passing mark is ${PASSING}%</p>
         ${note ? `<p class="tag weekly-tag">🏆 ${esc(note)}</p>` : ""}
         <div class="actions">
-          <button class="btn" id="again">New session</button>
+          ${wrong.length ? `<button class="btn" id="retry">Retry the ${wrong.length} I missed</button>` : ""}
+          <button class="btn ${wrong.length ? "ghost" : ""}" id="again">New session</button>
           <button class="btn ghost" id="stats">See progress</button>
         </div>
       </div>
       <div class="card">
-        <h2>Review</h2>
+        <div class="row-between"><h2>Review</h2>
+          ${wrong.length && wrong.length < items.length ? `<label class="row small"><input type="checkbox" id="onlyWrong" /> Mistakes only</label>` : ""}</div>
         ${items.length ? items.map((it, k) => {
           const ok = it.picked === it.q.answer;
-          return `<div class="review-item">
+          return `<div class="review-item${ok ? " is-ok" : ""}">
             <div><span class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"}</span> <strong>${k + 1}.</strong> ${esc(it.q.q)}</div>
             <div class="muted">Your answer: ${it.picked === null ? "none" : esc(it.q.choices[it.picked])} · Correct: ${esc(it.q.choices[it.q.answer])}</div>
             <div class="solution">${esc(it.q.solution)}</div>
           </div>`;
         }).join("") : `<p class="muted">No items answered.</p>`}
       </div>`;
-    app.querySelector("#again").addEventListener("click", renderHome);
-    app.querySelector("#stats").addEventListener("click", renderStats);
+    app.querySelector("#again").addEventListener("click", () => go("home"));
+    app.querySelector("#stats").addEventListener("click", () => go("stats"));
+    const retry = app.querySelector("#retry");
+    if (retry) retry.addEventListener("click", () => startSession(shuffle(wrong.map((it) => it.q)), "practice", setup.minutesPerItem, {}));
+    const ow = app.querySelector("#onlyWrong");
+    if (ow) ow.addEventListener("change", () => app.classList.toggle("only-wrong", ow.checked));
   }
 
   function renderStats() {
@@ -431,10 +645,13 @@
       <div class="card">
         <h2>Progress by subject</h2>
         <table>
-          <tr><th>Subject</th><th>Covered</th><th>Accuracy</th></tr>
+          <tr><th>Subject / topic</th><th>Covered</th><th>Accuracy</th></tr>
           ${Object.keys(SUBJECTS).map((c) => {
             const s = bySubj[c] || { total: 0, seen: 0, attempts: 0, correct: 0 };
-            return `<tr><td>${c}</td><td>${s.seen}/${s.total}</td><td>${s.attempts ? pct(s.correct, s.attempts) + "%" : "–"}</td></tr>`;
+            const qs = QUESTIONS.filter((q) => q.subject === c);
+            const rows = (AREAS[c] || []).map(([a]) => [a, tally(qs.filter((q) => areaOf(q) === a))]).filter(([, t]) => t.total);
+            return `<tr class="subj-row"><td>${c}</td><td>${s.seen}/${s.total}</td><td>${s.attempts ? pct(s.correct, s.attempts) + "%" : "–"}</td></tr>` +
+              rows.map(([a, t]) => `<tr class="area-tr"><td>${esc(a)}</td><td>${t.seen}/${t.total}</td><td>${accText(t)}</td></tr>`).join("");
           }).join("")}
         </table>
       </div>
@@ -534,12 +751,37 @@
   }
 
   // ---------- nav ----------
+  // Leaving a session keeps it saved; Home offers "Continue". The phone's Back button moves between screens.
   const VIEWS = { home: renderHome, stats: renderStats, refs: renderRefs, ...(window.EXTRA_VIEWS || {}) };
-  document.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => {
+  function pushView(v) {
+    if (!history.state || history.state.v !== v) history.pushState({ v }, "");
+    markNav(v);
+  }
+  function markNav(v) {
+    document.querySelectorAll("nav [data-go]").forEach((b) => {
+      if (b.dataset.go === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+  }
+  function show(v) {
     stopTimer();
-    quiz = null;
-    (VIEWS[el.dataset.go] || renderHome)();
-  }));
+    app.classList.remove("only-wrong");
+    if (quiz) {
+      // The exam clock pauses while you are on another screen of the app.
+      if (quiz.mode === "exam") quiz.pausedLeft = secondsLeft();
+      saveQuiz(); quiz = null;
+    }
+    markNav(v);
+    (VIEWS[v] || renderHome)();
+    window.scrollTo(0, 0);
+  }
+  function go(v) { pushView(v); show(v); }
+  document.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => go(el.dataset.go)));
+  window.addEventListener("popstate", (e) => {
+    const v = (e.state && e.state.v) || "home";
+    if (v === "quiz") { if (!quiz) { if (loadQuiz()) resumeQuiz(); else show("home"); } return; }
+    show(v);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveQuiz(); });
 
   // ---------- version & updates ----------
   const APP_VERSION = window.APP_VERSION || "0.0.0";
@@ -620,5 +862,7 @@
     showInstall("To install on iPhone: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.");
   }
 
+  history.replaceState({ v: "home" }, "");
+  markNav("home");
   renderHome();
 })();
