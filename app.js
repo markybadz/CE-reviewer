@@ -103,10 +103,49 @@
     startSession(qs, "exam", WEEKLY_MIN_PER_ITEM, { weekly: wk.key });
   }
 
+  // ---------- sub-subjects ----------
+  // Each board subject splits into the areas reviewees study separately. A question's area comes from
+  // q.area when set, otherwise from its topic; anything unmatched falls into the subject's first area.
+  const AREAS = {
+    MSTE: [
+      ["Mathematics", /algebra|trigonometr|geometr|calculus|differential|integral|probabilit|statistic|permutation|combination|vector|numerical|matri|complex|number|series|progression|physics|dynamics|kinematic/i],
+      ["Engineering Economy", /econom|interest|annuit|depreciation|break-?even|bond|cost/i],
+      ["Surveying", /survey|leveling|levelling|taping|bearing|traverse|stadia|curve(?!s? ?–? ?(spiral|vertical))|area by|earthwork volume/i],
+      ["Transportation", /transport|highway|traffic|pavement|sight distance|spiral|vertical curve|port|harbor|airport|accident|dilemma|grade/i],
+      ["Construction Management", /construction (management|methods)|project management|cpm|pert|scheduling|contract/i],
+    ],
+    HGE: [
+      ["Hydraulics", /fluid|hydraul|buoyan|open channel|manning|orifice|weir|pipe|coastal|wave|groundwater|hydrolog|pump|water hammer|flow|pressure on/i],
+      ["Geotechnical", /soil|atterberg|stress|permeab|earth pressure|consolidat|bearing capacity|shear strength|compaction|foundation|pile|slope|geotech|seepage|settlement/i],
+    ],
+    PSAD: [
+      ["Mechanics & Strength", /mechanic|strength of materials|statics|friction|truss|\bstress|torsion|centroid|moment of inertia/i],
+      ["Structural Design", /beam|column|reinforced|prestress|steel|connection|retaining|load|footing|slab|timber|structural|seismic|wind/i],
+      ["Construction", /construction|concrete|earthwork|formwork|estimat/i],
+    ],
+  };
+  const areaCache = new Map();
+  function areaOf(q) {
+    if (areaCache.has(q.id)) return areaCache.get(q.id);
+    const list = AREAS[q.subject] || [];
+    let a = q.area && list.some(([n]) => n === q.area) ? q.area : null;
+    // Check the topic's first part ("Surveying – Curves" -> "Surveying") before the whole topic.
+    const head = String(q.topic || "").split(/\s[–-]\s/)[0];
+    if (!a) { const m = list.find(([, re]) => re.test(head)) || list.find(([, re]) => re.test(q.topic || "")); a = m ? m[0] : (list[0] ? list[0][0] : "General"); }
+    areaCache.set(q.id, a);
+    return a;
+  }
+  function tally(qs) {
+    const t = { total: qs.length, seen: 0, attempts: 0, correct: 0 };
+    qs.forEach((q) => { const a = store.attempts[q.id]; if (a) { t.seen++; t.attempts += a.seen; t.correct += a.correct; } });
+    return t;
+  }
+  const accText = (t) => (t.attempts ? pct(t.correct, t.attempts) + "%" : "–");
+
   const missedIds = () => Object.keys(store.attempts).filter((id) => store.attempts[id].lastCorrect === false);
 
   // ---------- state ----------
-  let setup = { subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all" };
+  let setup = { closed: [], subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all" };
   const SOURCE_FILTERS = {
     all: ["All questions", () => true],
     recent: ["Recent past boards (2018–2019)", (q) => /201[89]/.test(q.source || "")],
@@ -173,9 +212,33 @@
         <button class="btn" id="weekly">${wkDone ? "Retake" : "Start"}</button>
       </div>
 
-      <h2>Start a review session</h2>
-      <p class="sub">${QUESTIONS.length} questions across the three CE board exam subjects.</p>
+      <h2>Study by subject</h2>
+      <p class="sub">Tap a subject or topic to start. Uses ${setup.mode === "exam" ? "Mock exam" : "Practice"} · ${setup.count} items <a href="#settings" class="inline-link">(change)</a></p>
+      ${Object.entries(SUBJECTS).map(([code, name]) => {
+        const qs = QUESTIONS.filter((q) => q.subject === code);
+        const t = tally(qs);
+        const areas = (AREAS[code] || []).map(([a]) => [a, qs.filter((q) => areaOf(q) === a)]).filter(([, l]) => l.length);
+        return `<details class="card subj-block" ${setup.closed.includes(code) ? "" : "open"} data-block="${code}">
+          <summary>
+            <span><span class="code">${code}</span> <span class="subj-name">${esc(name)}</span></span>
+            <span class="muted small">${t.total} questions · ${t.seen} done · ${accText(t)}</span>
+          </summary>
+          <button class="area-row all" data-area="${code}|">
+            <span class="area-name">All ${code} topics</span>
+            <span class="meter" aria-hidden="true"><span style="width:${pct(t.seen, t.total)}%"></span></span>
+            <span class="muted small">${t.total}</span>
+          </button>
+          ${areas.map(([a, l]) => { const at = tally(l); return `
+          <button class="area-row" data-area="${code}|${esc(a)}" aria-label="${esc(a)}: ${at.total} questions, ${at.seen} done, accuracy ${accText(at)}">
+            <span class="area-name">${esc(a)}</span>
+            <span class="meter" aria-hidden="true"><span style="width:${pct(at.seen, at.total)}%"></span></span>
+            <span class="muted small">${at.seen}/${at.total} · ${accText(at)}</span>
+          </button>`; }).join("")}
+        </details>`;
+      }).join("")}
 
+      <h2 id="settings">Session settings</h2>
+      <p class="sub">For a mixed session, pick subjects here and tap Start.</p>
       <div class="grid">
         ${Object.entries(SUBJECTS).map(([code, name]) => `
           <button class="card subject ${setup.subjects.includes(code) ? "sel" : ""}" data-subj="${code}" aria-pressed="${setup.subjects.includes(code)}">
@@ -227,8 +290,18 @@
     app.querySelector("#count").addEventListener("change", (e) => { setup.count = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#mpi").addEventListener("change", (e) => { setup.minutesPerItem = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#missedOnly").addEventListener("change", (e) => { setup.missedOnly = e.target.checked; });
-    app.querySelector("#start").addEventListener("click", startQuiz);
+    app.querySelector("#start").addEventListener("click", () => startQuiz());
     app.querySelector("#weekly").addEventListener("click", startWeekly);
+    app.querySelectorAll("[data-area]").forEach((el) => el.addEventListener("click", () => {
+      const [subj, area] = el.dataset.area.split("|");
+      startQuiz((q) => q.subject === subj && (!area || areaOf(q) === area));
+    }));
+    app.querySelectorAll("[data-block]").forEach((d) => d.addEventListener("toggle", () => {
+      const c = d.dataset.block;
+      setup.closed = d.open ? setup.closed.filter((x) => x !== c) : [...new Set([...setup.closed, c])];
+    }));
+    const cl = app.querySelector(".inline-link");
+    if (cl) cl.addEventListener("click", (e) => { e.preventDefault(); app.querySelector("#settings").scrollIntoView({ behavior: "smooth" }); });
     const r = app.querySelector("#resume");
     if (r) {
       r.addEventListener("click", resumeQuiz);
@@ -239,13 +312,13 @@
     }
   }
 
-  function startQuiz() {
-    let pool = QUESTIONS.filter((q) => setup.subjects.includes(q.subject) && SOURCE_FILTERS[setup.source][1](q));
+  function startQuiz(match) {
+    let pool = QUESTIONS.filter((q) => (match ? match(q) : setup.subjects.includes(q.subject)) && SOURCE_FILTERS[setup.source][1](q));
     if (setup.missedOnly) {
       const m = new Set(missedIds());
       pool = pool.filter((q) => m.has(q.id));
     }
-    if (!setup.subjects.length) { alertBox("Pick at least one subject first."); return; }
+    if (!match && !setup.subjects.length) { alertBox("Pick at least one subject first."); return; }
     if (!pool.length) { alertBox("No questions match. Try another subject or source."); return; }
 
     startSession(shuffle(pool).slice(0, setup.count), setup.mode, setup.minutesPerItem, {});
@@ -454,10 +527,13 @@
       <div class="card">
         <h2>Progress by subject</h2>
         <table>
-          <tr><th>Subject</th><th>Covered</th><th>Accuracy</th></tr>
+          <tr><th>Subject / topic</th><th>Covered</th><th>Accuracy</th></tr>
           ${Object.keys(SUBJECTS).map((c) => {
             const s = bySubj[c] || { total: 0, seen: 0, attempts: 0, correct: 0 };
-            return `<tr><td>${c}</td><td>${s.seen}/${s.total}</td><td>${s.attempts ? pct(s.correct, s.attempts) + "%" : "–"}</td></tr>`;
+            const qs = QUESTIONS.filter((q) => q.subject === c);
+            const rows = (AREAS[c] || []).map(([a]) => [a, tally(qs.filter((q) => areaOf(q) === a))]).filter(([, t]) => t.total);
+            return `<tr class="subj-row"><td>${c}</td><td>${s.seen}/${s.total}</td><td>${s.attempts ? pct(s.correct, s.attempts) + "%" : "–"}</td></tr>` +
+              rows.map(([a, t]) => `<tr class="area-tr"><td>${esc(a)}</td><td>${t.seen}/${t.total}</td><td>${accText(t)}</td></tr>`).join("");
           }).join("")}
         </table>
       </div>
