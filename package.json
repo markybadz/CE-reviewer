@@ -4,7 +4,9 @@
   "private": true,
   "description": "CE Board Exam Reviewer: Android wrapper build (Capacitor)",
   "scripts": {
-    "build:web": "rm -rf www && mkdir -p www && cp -r index.html app.js styles.css sw.js version.js manifest.webmanifest data icons install www/"
+    "build:web": "rm -rf www && cp -r dist www && rm -rf www/admin www/_headers",
+    "build": "node tools/build.mjs",
+    "test:server": "node tools/test-server.mjs \"$PWD\""
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

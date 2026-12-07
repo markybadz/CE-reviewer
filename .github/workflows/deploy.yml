@@ -1,4 +1,13 @@
-name: Build Android APK
+name: Build and deploy
+
+# On every push to main: build the free site and the paid bundle (tools/build.mjs), build the Android
+# APK from the free site, then publish everything to Cloudflare Pages. The paid questions only ever
+# reach Cloudflare inside the /api/pro function, never as a public file.
+#
+# Needs (GitHub repo > Settings > Secrets and variables > Actions):
+#   secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD
+#   variables: SITE_URL (e.g. https://ce-reviewer.pages.dev), optional BUY_GUMROAD_URL, BUY_FACEBOOK_URL,
+#              PRICE_TEXT, CF_PAGES_PROJECT (default ce-reviewer)
 
 on:
   push:
@@ -7,15 +16,20 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: android-apk
+  group: deploy
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+      BUY_GUMROAD_URL: ${{ vars.BUY_GUMROAD_URL }}
+      BUY_FACEBOOK_URL: ${{ vars.BUY_FACEBOOK_URL }}
+      PRICE_TEXT: ${{ vars.PRICE_TEXT }}
     steps:
       - uses: actions/checkout@v7
 
@@ -32,10 +46,16 @@ jobs:
       - name: Check Android SDK
         run: ls "$ANDROID_HOME/build-tools" | sort -V | tail -3
 
+      - name: Build free site and paid bundle
+        run: node tools/build.mjs
+
+      - name: Test the unlock server
+        run: node tools/test-server.mjs "$PWD"
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Copy web app into www/
+      - name: Copy the free site into www/
         run: npm run build:web
 
       - name: Create Android project
@@ -77,24 +97,25 @@ jobs:
           "$ANDROID_HOME/build-tools/$BT/apksigner" sign --ks app/release.jks --ks-key-alias cereviewer \
             --ks-pass "pass:$STORE_PASS" --key-pass "pass:$STORE_PASS" --out ../CE-Reviewer.apk aligned.apk
           "$ANDROID_HOME/build-tools/$BT/apksigner" verify ../CE-Reviewer.apk
+          cp ../CE-Reviewer.apk ../dist/install/CE-Reviewer.apk
 
       - uses: actions/upload-artifact@v7
         with:
           name: CE-Reviewer-apk
           path: CE-Reviewer.apk
 
-      - name: Publish release v${{ env.VERSION }}
+      - name: Publish to Cloudflare Pages
         env:
-          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.CF_PAGES_PROJECT || 'ce-reviewer' }}
         run: |
-          TAG="v${VERSION}"
-          # Remove the old moving "latest" release from earlier builds, if present.
-          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            # Same version rebuilt (e.g. new questions without a version bump): replace the APK.
-            gh release upload "$TAG" CE-Reviewer.apk install/CE-Reviewer-iOS.mobileconfig --clobber
-          else
-            gh release create "$TAG" CE-Reviewer.apk install/CE-Reviewer-iOS.mobileconfig --latest \
-              --title "CE Reviewer ${TAG}" \
-              --notes "Android: download CE-Reviewer.apk, open it and allow installing from this source. iPhone/iPad: open CE-Reviewer-iOS.mobileconfig in Safari, then Settings > Profile Downloaded > Install. Install page: https://markybadz.github.io/CE-reviewer/install/ . Build ${GITHUB_RUN_NUMBER}."
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set, so nothing was published. See README > Selling the app."
+            exit 0
           fi
+          [ -n "$SITE_URL" ] || echo "::warning::Repo variable SITE_URL is not set yet. The Android app can't unlock until it is (see README)."
+          # First run only: create the Pages project (an error here just means it already exists).
+          npx --yes wrangler@4 pages project create "$PROJECT" --production-branch=main || true
+          # Deploys dist/ as static files plus functions/ (the unlock server, with the paid bundle inside).
+          npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT" --branch=main --commit-dirty=true

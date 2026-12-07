@@ -7,8 +7,15 @@
   const PASSING = 70; // PRC passing general average, in percent
   const LETTERS = ["A", "B", "C", "D", "E"];
   const app = document.getElementById("app");
-  const APK_URL = "https://github.com/markybadz/CE-reviewer/releases/latest/download/CE-Reviewer.apk";
   const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  // The website talks to its own server; the Android app uses the site address from config.js.
+  const SITE = IS_APK ? (self.SITE_URL || "") : "";
+  const API = SITE + "/api";
+  const APK_URL = (self.SITE_URL || ".") + "/install/CE-Reviewer.apk";
+  // Full version: unlocked on this phone (data/pro-loader.js) or running from the repo with every question.
+  const PRO = window.PRO || { active: true, full: true };
+  const isPro = () => PRO.active;
+  const LOCK = "🔒";
 
   // ---------- storage ----------
   function load() {
@@ -202,8 +209,8 @@
   let setup = { closed: [], subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all", difficulty: "any" };
   const SOURCE_FILTERS = {
     all: ["All questions", () => true],
-    recent: ["Recent past boards (2018–2025)", (q) => /20(1[89]|2\d)/.test(q.source || "")],
-    boards: ["All past board questions", (q) => !!q.source],
+    recent: ["Recent board types (2018–2025)", (q) => /20(1[89]|2\d)/.test(q.source || "")],
+    boards: ["All board-type problems", (q) => !!q.source],
     practice: ["Practice set only", (q) => !q.source],
     syllabus: ["Board-style syllabus set", (q) => q.srcType === "Board-style practice"],
     random: ["Random numbers (new every session)", (q) => !!q.generated],
@@ -252,6 +259,7 @@
     const paused = loadQuiz();
     const pausedAnswered = paused ? paused.items.filter((it) => it.picked !== null).length : 0;
     app.innerHTML = `
+      ${isPro() ? "" : freeBanner()}
       ${paused ? `<div class="card weekly resume">
         <div>
           <strong>Continue where you left off</strong>
@@ -284,7 +292,7 @@
 
       <div class="card weekly">
         <div class="chips">${tracks.map((t) => `<button class="chip ${t === weeklyTrack ? "on" : ""}" data-track="${t}">${t === "ALL" ? "All subjects" : t}${trackDoneInWeek(wk.key, t) ? " ✓" : ""}</button>`).join("")}</div>
-        <div class="chips">${Object.entries(DIFFS).map(([d, [label, mult]]) => `<button class="chip diff-${d} ${d === weeklyDiff ? "on" : ""}" data-wdiff="${d}">${label} ×${mult}${getRec(wk.key, weeklyTrack, d) ? " ✓" : ""}</button>`).join("")}</div>
+        <div class="chips">${Object.entries(DIFFS).map(([d, [label, mult]]) => `<button class="chip diff-${d} ${d === weeklyDiff ? "on" : ""}" data-wdiff="${d}">${label} ×${mult}${getRec(wk.key, weeklyTrack, d) ? " ✓" : ""}${d === "hard" && !isPro() ? " " + LOCK : ""}</button>`).join("")}</div>
         <div>
           <div class="muted small">Weekly challenge · Week ${wk.week}, ${wk.year}</div>
           <strong>${DIFFS[weeklyDiff][0]} · ${wkCount} items · ${wkCount * WEEKLY_MIN_PER_ITEM} minutes · ${weeklyTrack === "ALL" ? "all subjects" : esc(SUBJECTS[weeklyTrack])}</strong>
@@ -333,7 +341,7 @@
         <label class="row">Mode
           <select id="mode">
             <option value="practice" ${setup.mode === "practice" ? "selected" : ""}>Practice: answer shown after each item</option>
-            <option value="exam" ${setup.mode === "exam" ? "selected" : ""}>Mock exam: timed, answers at end</option>
+            <option value="exam" ${setup.mode === "exam" ? "selected" : ""}>${isPro() ? "" : LOCK + " "}Mock exam: timed, answers at end</option>
           </select>
         </label>
         <label class="row">Number of items
@@ -347,7 +355,7 @@
         <label class="row">Difficulty
           <select id="difficulty">
             <option value="any" ${setup.difficulty === "any" ? "selected" : ""}>Any</option>
-            ${Object.entries(DIFFS).map(([d, [label]]) => `<option value="${d}" ${setup.difficulty === d ? "selected" : ""}>${label} (${QUESTIONS.filter((q) => diffOf(q) === d && setup.subjects.includes(q.subject)).length})</option>`).join("")}
+            ${Object.entries(DIFFS).map(([d, [label]]) => `<option value="${d}" ${setup.difficulty === d ? "selected" : ""}>${d === "hard" && !isPro() ? LOCK + " " + label + " (full version)" : `${label} (${QUESTIONS.filter((q) => diffOf(q) === d && setup.subjects.includes(q.subject)).length})`}</option>`).join("")}
           </select>
         </label>
         <label class="row" id="timeRow" ${setup.mode === "exam" ? "" : "hidden"}>Minutes per item
@@ -372,8 +380,16 @@
       setup.subjects = setup.subjects.includes(c) ? setup.subjects.filter((x) => x !== c) : [...setup.subjects, c];
       renderHome();
     }));
-    app.querySelector("#mode").addEventListener("change", (e) => { setup.mode = e.target.value; renderHome(); });
-    app.querySelector("#difficulty").addEventListener("change", (e) => { setup.difficulty = e.target.value; });
+    app.querySelector("#mode").addEventListener("change", (e) => {
+      if (e.target.value === "exam" && !isPro()) { e.target.value = "practice"; return go("unlock"); }
+      setup.mode = e.target.value; renderHome();
+    });
+    app.querySelector("#difficulty").addEventListener("change", (e) => {
+      if (e.target.value === "hard" && !isPro()) { e.target.value = setup.difficulty; return go("unlock"); }
+      setup.difficulty = e.target.value;
+    });
+    const fb = app.querySelector("#goUnlock");
+    if (fb) fb.addEventListener("click", () => go("unlock"));
     app.querySelector("#source").addEventListener("change", (e) => { setup.source = e.target.value; });
     app.querySelector("#count").addEventListener("change", (e) => { setup.count = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#mpi").addEventListener("change", (e) => { setup.minutesPerItem = Math.max(1, parseInt(e.target.value, 10) || 1); });
@@ -398,7 +414,10 @@
         clearQuiz(); renderHome();
       });
     }
-    app.querySelectorAll("[data-wdiff]").forEach((b) => b.addEventListener("click", () => { weeklyDiff = b.dataset.wdiff; renderHome(); }));
+    app.querySelectorAll("[data-wdiff]").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.wdiff === "hard" && !isPro()) return go("unlock");
+      weeklyDiff = b.dataset.wdiff; renderHome();
+    }));
     app.querySelectorAll("[data-track]").forEach((b) => b.addEventListener("click", () => { weeklyTrack = b.dataset.track; renderHome(); }));
   }
 
@@ -677,29 +696,122 @@
 
   function renderRefs() {
     stopTimer();
-    const refs = (window.REFERENCES || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0));
-    const withFiles = !!window.REFERENCE_FILES_INCLUDED;
-    const groups = {};
-    refs.forEach((r) => { const k = r.book ? "Reference books" : r.year ? String(r.year) : "Compilations"; (groups[k] = groups[k] || []).push(r); });
-    const order = Object.keys(groups).sort((a, b) => {
-      const rank = (k) => (k === "Reference books" ? -2 : k === "Compilations" ? -1 : +k);
-      return rank(b) - rank(a);
-    });
     app.innerHTML = `
-      <h2>References</h2>
-      <p class="sub">${refs.length} past board exams and reference books used as sources for the question bank.
-        ${withFiles ? "Tap one to open the PDF." : "The PDFs themselves are not part of this online app. Add your own copies below to read them here."}</p>
-      <div class="card"><h3 class="grp">My PDFs on this phone</h3><div id="mypdfs"></div></div>
-      ${order.map((k) => `
-        <div class="card">
-          <h3 class="grp">${esc(k)}</h3>
-          ${groups[k].map((r) => `
-            <div class="ref">
-              ${withFiles ? `<a href="references/${encodeURIComponent(r.file)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : `<span>${esc(r.title)}</span>`}
-              <div class="muted small">${r.subjects.map((s) => `<span class="tag">${s}</span>`).join(" ")} · ${r.pages} pages</div>
-            </div>`).join("")}
-        </div>`).join("")}`;
+      <h2>My PDFs</h2>
+      <p class="sub">Keep your own review PDFs here to read them next to your practice. They are not part of the app.</p>
+      <div class="card"><div id="mypdfs"></div></div>`;
     renderMyPdfs(app.querySelector("#mypdfs"));
+  }
+
+  // ---------- full version: unlock codes ----------
+  const PRO_KEYS = { token: "ce-pro-token", bundle: "ce-pro-bundle", code: "ce-pro-code", device: "ce-device-id", checked: "ce-pro-checked" };
+  function deviceId() {
+    let d = localStorage.getItem(PRO_KEYS.device);
+    if (!d) {
+      d = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+      localStorage.setItem(PRO_KEYS.device, d);
+    }
+    return d;
+  }
+  const proCounts = () => self.PRO_COUNTS || null;
+  function freeBanner() {
+    const c = proCounts();
+    const full = c ? c.freeFixed + c.fixed : 0, gen = c ? c.freeTemplates + c.templates : 0;
+    return `<div class="card unlock-banner">
+        <div><strong>Free version</strong>
+          <div class="muted small">${c ? `You have ${c.freeFixed} questions and ${c.freeTemplates} random-number sets. The full version has ${full.toLocaleString()} worked problems and ${gen} random-number sets` : "The full version has the whole question bank"}, timed mock exams and Hard mode.</div></div>
+        <button class="btn" id="goUnlock">Unlock</button>
+      </div>`;
+  }
+  async function fetchBundle(token) {
+    const r = await fetch(API + "/pro", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+    if (r.status === 401 || r.status === 403) { const d = await r.json().catch(() => ({})); const e = new Error(d.error || "Not unlocked."); e.revoked = true; throw e; }
+    if (!r.ok) throw new Error("Server error " + r.status + ". Try again later.");
+    return r.text();
+  }
+  function saveBundle(token, bundle, code) {
+    localStorage.setItem(PRO_KEYS.bundle, bundle);
+    localStorage.setItem(PRO_KEYS.token, token);
+    if (code) localStorage.setItem(PRO_KEYS.code, code);
+    localStorage.setItem(PRO_KEYS.checked, String(Date.now()));
+  }
+  function clearPro() { [PRO_KEYS.token, PRO_KEYS.bundle, PRO_KEYS.code, PRO_KEYS.checked].forEach((k) => localStorage.removeItem(k)); }
+  // Once a day, refresh the full version so new questions arrive and turned-off codes stop working.
+  async function refreshPro() {
+    const token = localStorage.getItem(PRO_KEYS.token);
+    if (PRO.full || !token || !navigator.onLine) return;
+    if (Date.now() - (+localStorage.getItem(PRO_KEYS.checked) || 0) < 86400000) return;
+    try { saveBundle(token, await fetchBundle(token)); }
+    catch (e) { if (e.revoked) { clearPro(); showUpdate("The full version was turned off on this phone: " + esc(e.message), "OK", () => location.reload()); } }
+  }
+  function renderUnlock() {
+    stopTimer();
+    const c = proCounts();
+    const code = localStorage.getItem(PRO_KEYS.code) || "";
+    const buy = [self.BUY_GUMROAD_URL && `<a class="btn" href="${esc(self.BUY_GUMROAD_URL)}" target="_blank" rel="noopener">Buy with card or e-wallet (Gumroad)</a>`,
+      self.BUY_FACEBOOK_URL && `<a class="btn ghost" href="${esc(self.BUY_FACEBOOK_URL)}" target="_blank" rel="noopener">Pay by GCash or Maya (message us)</a>`].filter(Boolean).join("");
+    if (PRO.full) { app.innerHTML = `<h2>Full version</h2><p class="sub">This copy runs with every question.</p>`; return; }
+    if (isPro()) {
+      app.innerHTML = `
+        <h2>Full version</h2>
+        <div class="card"><strong>Unlocked on this phone ✓</strong>
+          <div class="muted small">${QUESTIONS.length.toLocaleString()} questions loaded, mock exams and Hard mode on.${code ? ` Code ending in ${esc(code.slice(-4))}.` : ""}</div>
+          <p class="muted small">To use it on another phone, enter the same code there. One code works on a limited number of phones.</p>
+          <div class="actions"><button class="btn ghost" id="proRefresh">Check for new questions</button><button class="link" id="proRemove">Remove from this phone</button></div>
+          <div id="proMsg" class="muted small"></div>
+        </div>`;
+      app.querySelector("#proRefresh").addEventListener("click", async () => {
+        const m = app.querySelector("#proMsg"); m.textContent = "Checking…";
+        try { saveBundle(localStorage.getItem(PRO_KEYS.token), await fetchBundle(localStorage.getItem(PRO_KEYS.token))); m.textContent = "Up to date. Reloading…"; setTimeout(() => location.reload(), 600); }
+        catch (e) { m.textContent = e.message; if (e.revoked) { clearPro(); setTimeout(() => location.reload(), 1500); } }
+      });
+      app.querySelector("#proRemove").addEventListener("click", (e) => {
+        if (!confirmTap(e.target, "Tap again to remove")) return;
+        clearPro(); location.reload();
+      });
+      return;
+    }
+    app.innerHTML = `
+      <h2>Unlock the full version</h2>
+      <div class="card">
+        <ul class="perks">
+          <li>${c ? `${(c.freeFixed + c.fixed).toLocaleString()} worked problems (free: ${c.freeFixed})` : "The whole question bank"}, with solutions</li>
+          <li>${c ? `${c.freeTemplates + c.templates} random-number problem sets (free: ${c.freeTemplates}), new numbers every session` : "Every random-number problem set"}</li>
+          <li>Timed mock exams with a question grid and flags</li>
+          <li>Hard mode, Hard weekly challenges and board-type problems</li>
+          <li>Works offline once unlocked</li>
+        </ul>
+        ${self.PRICE_TEXT ? `<p><strong>${esc(self.PRICE_TEXT)}</strong></p>` : ""}
+        ${buy ? `<div class="actions">${buy}</div>` : ""}
+      </div>
+      <div class="card">
+        <h3 class="grp">Have a code?</h3>
+        <p class="muted small">Enter the code you received after paying (a CE-… code, or your Gumroad license key).</p>
+        <input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CE-XXXX-XXXX-XXXX-XXXX" value="" />
+        <div class="actions"><button class="btn" id="doUnlock">Unlock</button></div>
+        <div id="unlockMsg" class="muted small" role="status"></div>
+      </div>`;
+    const msg = app.querySelector("#unlockMsg"), btn = app.querySelector("#doUnlock"), input = app.querySelector("#code");
+    const run = async () => {
+      const code = input.value.trim();
+      if (!code) { msg.textContent = "Enter your code."; return; }
+      if (!navigator.onLine) { msg.textContent = "Connect to the internet to unlock. After that it works offline."; return; }
+      btn.disabled = true; msg.textContent = "Checking your code…";
+      try {
+        const r = await fetch(API + "/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, device: deviceId() }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.token) throw new Error(d.error || "Could not unlock (error " + r.status + ").");
+        msg.textContent = "Code accepted. Downloading the full question bank…";
+        saveBundle(d.token, await fetchBundle(d.token), code);
+        msg.textContent = "Unlocked! Reloading…";
+        setTimeout(() => location.reload(), 500);
+      } catch (e) {
+        msg.textContent = e.message === "Failed to fetch" ? "Could not reach the server. Check your connection and try again." : e.message;
+        btn.disabled = false;
+      }
+    };
+    btn.addEventListener("click", run);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
   }
 
   // ---------- My PDFs: files the user loads from their own phone, kept in IndexedDB on that device ----------
@@ -752,7 +864,7 @@
 
   // ---------- nav ----------
   // Leaving a session keeps it saved; Home offers "Continue". The phone's Back button moves between screens.
-  const VIEWS = { home: renderHome, stats: renderStats, refs: renderRefs, ...(window.EXTRA_VIEWS || {}) };
+  const VIEWS = { home: renderHome, stats: renderStats, refs: renderRefs, unlock: renderUnlock, ...(window.EXTRA_VIEWS || {}) };
   function pushView(v) {
     if (!history.state || history.state.v !== v) history.pushState({ v }, "");
     markNav(v);
@@ -785,7 +897,6 @@
 
   // ---------- version & updates ----------
   const APP_VERSION = window.APP_VERSION || "0.0.0";
-  const RELEASES_API = "https://api.github.com/repos/markybadz/CE-reviewer/releases/latest";
   const verEl = document.getElementById("ver");
   if (verEl) verEl.textContent = `v${APP_VERSION}${IS_APK ? " (Android)" : ""}`;
   const newer = (a, b) => { // is version a newer than b?
@@ -802,22 +913,21 @@
   }
   async function latestWebVersion() {
     try {
-      const t = await (await fetch("version.js", { cache: "no-store" })).text();
+      const t = await (await fetch((SITE ? SITE + "/" : "") + "version.js", { cache: "no-store" })).text();
       const m = t.match(/APP_VERSION\s*=\s*"([^"]+)"/);
       return m ? m[1] : null;
     } catch (_) { return null; }
   }
+  // The Android app checks the website's version.js and offers the new APK from the site.
   async function checkApkUpdate() {
-    try {
-      const r = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
-      if (!r.ok) return;
-      const rel = await r.json();
-      if (rel.tag_name && newer(rel.tag_name, APP_VERSION)) {
-        showUpdate(`Update available: ${esc(rel.tag_name)} (you have v${APP_VERSION}).`, "Download", () => window.open(APK_URL, "_blank"));
-      }
-    } catch (_) { /* offline */ }
+    if (!self.SITE_URL) return;
+    const v = await latestWebVersion();
+    if (v && newer(v, APP_VERSION)) {
+      showUpdate(`Update available: v${esc(v)} (you have v${APP_VERSION}).`, "Download", () => window.open(APK_URL, "_blank"));
+    }
   }
 
+  refreshPro();
   if (IS_APK) {
     checkApkUpdate();
   } else if ("serviceWorker" in navigator && location.protocol !== "file:") {
