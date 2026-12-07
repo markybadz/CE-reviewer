@@ -3,7 +3,7 @@ importScripts("version.js");
 const CACHE = "ce-reviewer-" + self.APP_VERSION;
 const SHELL = [
   "./", "index.html", "styles.css", "app.js", "version.js",
-  "data/questions.js", "data/references.js", "manifest.webmanifest",
+  "data/questions.js", "data/questions-web.js", "data/generators.js", "data/notes.js", "data/notes-view.js", "data/references.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
 ];
 

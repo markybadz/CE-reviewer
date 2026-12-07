@@ -28,7 +28,7 @@
     if (!quiz) return;
     try {
       localStorage.setItem(QUIZ_KEY, JSON.stringify(Object.assign({}, quiz, {
-        items: quiz.items.map((it) => ({ id: it.q.id, order: it.order, picked: it.picked, checked: !!it.checked, flag: !!it.flag, recorded: !!it.recorded })),
+        items: quiz.items.map((it) => ({ id: it.q.id, gq: it.q.generated ? it.q : undefined, order: it.order, picked: it.picked, checked: !!it.checked, flag: !!it.flag, recorded: !!it.recorded })),
       })));
     } catch (_) { /* storage full: ignore */ }
   }
@@ -36,7 +36,8 @@
     try {
       const s = JSON.parse(localStorage.getItem(QUIZ_KEY));
       if (!s || !Array.isArray(s.items)) return null;
-      s.items = s.items.filter((it) => BY_ID.has(it.id)).map((it) => Object.assign({}, it, { q: BY_ID.get(it.id) }));
+      // Random-number questions change on every load, so a saved session keeps its own copy of them.
+      s.items = s.items.filter((it) => it.gq || BY_ID.has(it.id)).map((it) => Object.assign({}, it, { q: it.gq || BY_ID.get(it.id) }));
       if (!s.items.length) return null;
       s.i = Math.min(s.i || 0, s.items.length - 1);
       return s;
@@ -99,7 +100,7 @@
     store.weekly[recKey(weekKey, track, diff)] || (diff === "medium" ? store.weekly[trackKey(weekKey, track)] : undefined);
   const trackDoneInWeek = (weekKey, track) => Object.keys(DIFFS).some((d) => getRec(weekKey, track, d));
   function shuffledPool(sub, rnd) {
-    const pool = QUESTIONS.filter((q) => q.subject === sub).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const pool = QUESTIONS.filter((q) => q.subject === sub && !q.generated).sort((a, b) => (a.id < b.id ? -1 : 1));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     return pool;
   }
@@ -201,9 +202,11 @@
   let setup = { closed: [], subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all", difficulty: "any" };
   const SOURCE_FILTERS = {
     all: ["All questions", () => true],
-    recent: ["Recent past boards (2018–2019)", (q) => /201[89]/.test(q.source || "")],
+    recent: ["Recent past boards (2018–2025)", (q) => /20(1[89]|2\d)/.test(q.source || "")],
     boards: ["All past board questions", (q) => !!q.source],
     practice: ["Practice set only", (q) => !q.source],
+    syllabus: ["Board-style syllabus set", (q) => q.srcType === "Board-style practice"],
+    random: ["Random numbers (new every session)", (q) => !!q.generated],
   };
   let quiz = null;
   let timerId = null;
@@ -749,7 +752,7 @@
 
   // ---------- nav ----------
   // Leaving a session keeps it saved; Home offers "Continue". The phone's Back button moves between screens.
-  const VIEWS = { home: renderHome, stats: renderStats, refs: renderRefs };
+  const VIEWS = { home: renderHome, stats: renderStats, refs: renderRefs, ...(window.EXTRA_VIEWS || {}) };
   function pushView(v) {
     if (!history.state || history.state.v !== v) history.pushState({ v }, "");
     markNav(v);

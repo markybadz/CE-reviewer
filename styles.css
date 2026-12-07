@@ -214,3 +214,15 @@ tr.area-tr td:first-child { padding-left: 18px; color: var(--muted); }
 .chip.diff-medium.on { background: #d08a00; border-color: #d08a00; color: #fff; }
 .tag.diff-hard, .chip.diff-hard.on { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
 .chip.diff-easy.on, .chip.diff-hard.on { font-weight: 600; }
+
+/* Notes & exam info */
+.nsearch { width: 100%; box-sizing: border-box; margin: 10px 0 14px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); font: inherit; background: var(--card); color: var(--ink); }
+details.note summary { cursor: pointer; list-style: none; }
+details.note summary::-webkit-details-marker { display: none; }
+details.note summary::before { content: "▸ "; color: var(--accent); }
+details.note[open] summary::before { content: "▾ "; }
+details.note ul { margin: 10px 0; padding-left: 20px; }
+.formulas { display: grid; gap: 6px; }
+.formula { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; overflow-x: auto; }
+.fact { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fact:last-child { border-bottom: 0; }
