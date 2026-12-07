@@ -47,7 +47,7 @@
       </div>
       <div class="card">
         <h3 class="grp">What's in this app</h3>
-        <p>${qs.length} questions loaded: ${by((q) => q.source)} from past boards, ${by((q) => q.srcType === "Board-style practice")} board-style syllabus questions, and ${by((q) => q.generated)} random-number questions that change every time you open the app.</p>
+        <p>${qs.length} questions loaded: ${by((q) => q.source)} board-type problems (past board problem types with new numbers), ${by((q) => q.srcType === "Board-style practice")} board-style syllabus questions, and ${by((q) => q.generated)} random-number questions that change every time you open the app.</p>
       </div>
       <div class="card">
         <h3 class="grp">Sources</h3>

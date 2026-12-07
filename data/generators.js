@@ -1,28 +1,11 @@
 // Random-number question templates. Each template picks realistic inputs, computes the answer and
 // common-mistake distractors in code, and writes the worked solution with the actual numbers.
-// Every page load makes a fresh set (PER_TEMPLATE items per template) and adds them to QUESTIONS.
+// Every page load makes a fresh set (see gen-engine.js) and adds them to QUESTIONS.
+// Helpers (rnd, num, f, ...) come from gen-engine.js. The public build keeps only the free templates
+// (tools/build.mjs); the rest are served to unlocked phones.
 (function () {
-  const PER_TEMPLATE = 8;
-  const SRC = "Random practice (new numbers each session)";
-  const rnd = (a, b, step = 1) => { const n = Math.round((b - a) / step); return +(a + step * Math.floor(Math.random() * (n + 1))).toFixed(6); };
-  const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const f = (x, d = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-  const unit = (u) => (!u ? "" : ["%", "°", "″"].includes(u) ? u : " " + u);
-  const rad = (deg) => (deg * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI;
-  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  // Numeric choices: correct answer plus distractors from likely mistakes; pads with scaled values if any collide.
-  function num(ans, wrongs, d = 2, u = "") {
-    const fm = (v) => f(v, d) + unit(u);
-    const A = fm(ans), seen = new Set([A]), out = [];
-    for (const w of wrongs) { if (!isFinite(w) || w === 0 && ans !== 0 && out.length > 1) continue; const s = fm(w); if (!seen.has(s)) { seen.add(s); out.push(s); } if (out.length === 3) break; }
-    const fac = [0.8, 1.25, 1.5, 0.6, 1.75, 2, 0.5, 1.1, 0.9, 3];
-    for (let k = 0; out.length < 3 && k < 50; k++) { const s = fm(ans * fac[k % fac.length] + Math.floor(k / fac.length)); if (!seen.has(s)) { seen.add(s); out.push(s); } }
-    return text(A, out);
-  }
-  function text(A, wrongs) { const ch = shuffle([A, ...wrongs.slice(0, 3)]); return { choices: ch, answer: ch.indexOf(A) }; }
-  const T = [];
-  const add = (id, subject, area, topic, syl, make, level) => T.push({ id, subject, area, topic, syl, make, level });
-  const PA = (i, n) => (1 - Math.pow(1 + i, -n)) / i;
+  const { rnd, pickOne, f, unit, rad, deg, shuffle, num, text, PA, fact, PSAD, HGE, MS, SD, HY, GT } = window.GEN.h;
+  const add = window.GEN.add;
 
   // ---------------- MSTE: Mathematics & Economy ----------------
   add("cmpd", "MSTE", "Engineering Economy", "Engineering Economy – Compound Interest", "Math 7.2", () => {
@@ -91,7 +74,6 @@
       ...num(s, [(r1 + r2) ** 2, s + 2 * r1 * r2 * 2, (r1 + r2) ** 2 + 2 * r1 * r2], 0),
       solution: `r + s = −b/a = ${r1 + r2}, rs = c/a = ${r1 * r2}. r² + s² = (r + s)² − 2rs = ${(r1 + r2) ** 2} − ${2 * r1 * r2} = ${s}` };
   });
-  const fact = (n) => (n <= 1 ? 1 : n * fact(n - 1));
   add("ncr", "MSTE", "Mathematics", "Combinations", "Math 6.6", () => {
     const n = rnd(6, 14), r = rnd(2, 5), C = fact(n) / (fact(r) * fact(n - r));
     return { q: `In how many ways can a committee of ${r} be chosen from ${n} people?`, ...num(C, [C * fact(r), n * r, fact(n) / fact(n - r + 1)], 0),
@@ -373,7 +355,6 @@
   });
 
   // ================= Batch 2: more structural, hydro and geotech (mostly Medium/Hard) =================
-  const PSAD = "PSAD", HGE = "HGE", MS = "Mechanics & Strength", SD = "Structural Design", HY = "Hydraulics", GT = "Geotechnical";
   add("propped", PSAD, MS, "Indeterminate Beams", "PSAD 3.8", () => {
     const w = rnd(10, 40), L = rnd(4, 10, 0.5), R = 3 * w * L / 8, Mpos = 9 * w * L * L / 128, Mneg = w * L * L / 8;
     return { q: `A propped cantilever (fixed at A, simply supported at B) spans ${L} m with ${w} kN/m. Find the maximum positive moment.`,
@@ -753,22 +734,11 @@
       ...num(P, [(r / n) ** 2, r / n, r * (r - 1) / (n * n)], 4), solution: `P = (${r}/${n})(${r - 1}/${n - 1}) = ${f(P, 4)}` };
   }, "medium");
 
-  // Fix templates that return a peso amount: prefix the choices.
-  function build(t) {
-    let g = null;
-    for (let tries = 0; !g && tries < 20; tries++) g = t.make();
-    if (g.unitPrefix) { g.choices = g.choices.map((c) => g.unitPrefix + c); delete g.unitPrefix; }
-    return g;
-  }
   // Difficulty per template: easy = one formula, medium = two or three steps, hard = several steps or code checks.
   const LEVEL = {
     easy: "cmpd eff ap gp ptline ncr tempcorr sag stadia earth greenshields sms pert chb cement contin orifice critical rational gsat hoop thermal axial bolts",
     hard: "height box cool vcurve bearing rcbeam column consol",
   };
-  T.forEach((t) => { t.difficulty = t.level || (LEVEL.easy.split(" ").includes(t.id) ? "easy" : LEVEL.hard.split(" ").includes(t.id) ? "hard" : "medium"); });
-  window.GENERATORS = T;
-  window.makeGeneratedQuestion = (t, k) => ({ id: `gen-${t.id}-${k}`, subject: t.subject, area: t.area, topic: t.topic, syl: t.syl, srcType: SRC, difficulty: t.difficulty, generated: true, ...build(t) });
-  if (window.QUESTIONS) {
-    T.forEach((t) => { for (let k = 1; k <= PER_TEMPLATE; k++) { try { window.QUESTIONS.push(window.makeGeneratedQuestion(t, k)); } catch (e) { console.warn("generator failed", t.id, e); } } });
-  }
+  window.GEN.LEVEL = LEVEL;
+  window.GEN.flush(LEVEL);
 })();

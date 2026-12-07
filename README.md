@@ -13,54 +13,45 @@ A practice app for the Philippine Civil Engineering licensure exam. It covers th
 - **Retry missed items**: run a session with only the questions you got wrong last time.
 - **Progress page**: coverage and accuracy per subject, weakest topics, and recent session scores. Progress is saved in the browser (localStorage).
 
-## Install on a phone (free)
+## Free and full versions
 
-Install page with both files: **https://markybadz.github.io/CE-reviewer/install/**
+The public site and the Android APK carry only the **free set** (about 100 fixed questions plus 12 easy random-number sets, see `FREE_FIXED` and `FREE_TEMPLATES` in `tools/build.mjs`). Everything else (the full bank, mock exams, Hard mode and Hard weekly challenges) unlocks with a code:
 
-- Android: `CE-Reviewer.apk` (from GitHub Releases)
-- iPhone/iPad: `install/CE-Reviewer-iOS.mobileconfig`, a Home Screen profile that adds the app icon (open in Safari → Settings → Profile Downloaded → Install). A real `.ipa` would need a paid Apple Developer account and the App Store.
+- **Own codes** (`CE-XXXX-XXXX-XXXX-XXXX`) for GCash / Maya sales. Make them on the seller page, `<site>/admin/`.
+- **Gumroad license keys** work as codes once `GUMROAD_PRODUCT_ID` is set.
 
+How it is protected: `tools/build.mjs` writes the free site to `dist/` and the paid questions into `build/pro-bundle.mjs`, which only the Cloudflare Pages Function `functions/api/pro.js` imports. A phone gets it after `/api/unlock` accepts its code and keeps it for offline use. Each code works on `MAX_DEVICES` phones (default 3); the seller page can check, move (clear phones) or turn off a code. The repo itself must stay **private**, because it holds every question.
 
-The app is a Progressive Web App, so it installs from the browser on any Android brand or iPhone, with no app store and no cost. Once installed it opens full screen and works offline.
+Server settings (Cloudflare Pages project > Settings): secrets `CODE_SECRET`, `ADMIN_PASSWORD`, optional `GUMROAD_PRODUCT_ID`, `MAX_DEVICES`; KV binding `UNLOCKS`. The server code is in `server/lib.js` and `functions/api/`.
 
-- **Android (Samsung, Xiaomi, Oppo, Vivo, realme, etc.)**: open the app link in Chrome, then tap **Install** on the banner (or ⋮ menu → **Install app / Add to Home screen**).
-- **iPhone / iPad**: open the link in Safari, tap **Share**, then **Add to Home Screen**.
+## Deploying
 
-Installing needs the app served over HTTPS (for example GitHub Pages or Netlify). Opening `index.html` directly from disk works for studying but can't be installed.
+Every push to `main` runs `.github/workflows/deploy.yml`: build the free site and paid bundle, test the unlock server, build the Android APK from the free site, and publish all of it to Cloudflare Pages (APK at `<site>/install/CE-Reviewer.apk`).
 
-## Releasing an update
+GitHub repo settings it needs: secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`; variables `SITE_URL` (the pages.dev address), optional `BUY_GUMROAD_URL`, `BUY_FACEBOOK_URL`, `PRICE_TEXT`, `CF_PAGES_PROJECT`.
 
-1. Change the number in `version.js` (for example `1.1.0` → `1.2.0`).
-2. Push to `main`.
+To ship an update, bump `version.js` and push to `main`. Open websites show "A new version is ready", and the Android app compares its version with the site's `version.js` and offers the new APK. Unlocked phones fetch new paid questions once a day.
 
-That's it. The website shows open copies an **"A new version is ready – Refresh"** bar, the offline cache switches to the new version, and GitHub builds a new APK published as release `v1.2.0`. The Android app checks the latest release when it opens and offers **Download** when a newer version exists. Pushing without a version bump still updates the website content and rebuilds the APK under the same release.
+iPhone/iPad: `install/CE-Reviewer-iOS.mobileconfig` adds a Home Screen icon for the site (the build points it at `SITE_URL`). A real `.ipa` would need a paid Apple Developer account.
 
-## Android APK
+## Content rules
 
-Every push to `main` builds an Android app with Capacitor (`.github/workflows/android-apk.yml`) and publishes it as a release tagged with the version from `version.js`:
-
-https://github.com/markybadz/CE-reviewer/releases/latest/download/CE-Reviewer.apk
-
-Open that link on an Android phone, download, and allow installing from your browser when asked. The app bundles all questions and works fully offline.
-
-Signing: without a saved key each build is signed with a fresh key, so installing a newer APK over an older one requires uninstalling first (progress is lost). To let phones update in place, add repo secrets `ANDROID_KEYSTORE_B64` (base64 of a .jks with alias `cereviewer`) and `ANDROID_KEYSTORE_PASSWORD`.
-
-## Reference PDFs
-
-The References tab lists the past board exams and books the questions are drawn from (`data/references.js`). The PDFs are not committed. For local use, copy them into `references/` and set `REFERENCE_FILES_INCLUDED = true` in `data/references.js`; the tab then links to each file.
+Only original problems and generated ones. Nothing is copied or paraphrased from commercial reviewers (Chua, MegaReview, Gillesania, Besavilla, Sta. Maria, Schaum's and the like). Problem types seen in past boards are written with new numbers and wording and their answers recomputed (ids `bt*`, `r23-*`, `r25-*`). Reference PDFs are never committed; users can keep their own on the My PDFs tab, stored only on their phone.
 
 ## Run it
 
-No install or build step. Open `index.html` in a browser, or serve the folder:
+Open `index.html` in a browser, or serve the folder (`python3 -m http.server 8000`). Run straight from the repo, the app has every question unlocked (`config.js` sets `FULL_BUILD`).
+
+To try the real free/paid split with the unlock server:
 
 ```sh
-python3 -m http.server 8000
-# then open http://localhost:8000
+node tools/build.mjs && node tools/serve.mjs   # http://localhost:8788, seller page /admin/ (password: admin)
+node tools/test-server.mjs "$PWD"              # unlock server tests
 ```
 
 ## Add questions
 
-All questions live in `data/questions.js`. Each entry looks like this:
+Questions live in `data/questions.js` and `data/questions-web.js`; random-number templates in `data/generators.js`. New questions are paid content unless `tools/build.mjs` marks them free. Each entry looks like this:
 
 ```js
 {
