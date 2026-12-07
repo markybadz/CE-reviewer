@@ -57,55 +57,81 @@
     let a = h >>> 0;
     return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
-  // Tracks: "ALL" (5 per subject) or one subject (10 items). Saved under "<week>" or "<week>:<SUBJ>".
+  // Tracks: "ALL" (5 per subject) or one subject (10 items), each at Easy / Medium / Hard.
+  // Saved under "<week>[:<SUBJ>]@<diff>". Old records without "@diff" count as medium.
   const WEEKLY_SUBJECT_ITEMS = 10;
+  const DIFFS = { easy: ["Easy", 1], medium: ["Medium", 1.5], hard: ["Hard", 2] };
+  const DIFF_FALLBACK = { easy: ["medium", "hard"], medium: ["easy", "hard"], hard: ["medium", "easy"] };
+  const diffOf = (q) => (DIFFS[q.difficulty] ? q.difficulty : "medium");
   let weeklyTrack = "ALL";
+  let weeklyDiff = "medium";
   const trackKey = (weekKey, track) => (track === "ALL" ? weekKey : `${weekKey}:${track}`);
+  const recKey = (weekKey, track, diff) => `${trackKey(weekKey, track)}@${diff}`;
+  function parseKey(k) {
+    const [wt, diff] = k.split("@");
+    const [week, track] = wt.split(":");
+    return { week, track: track || "ALL", diff: diff || "medium" };
+  }
+  const getRec = (weekKey, track, diff) =>
+    store.weekly[recKey(weekKey, track, diff)] || (diff === "medium" ? store.weekly[trackKey(weekKey, track)] : undefined);
+  const trackDoneInWeek = (weekKey, track) => Object.keys(DIFFS).some((d) => getRec(weekKey, track, d));
   function shuffledPool(sub, rnd) {
     const pool = QUESTIONS.filter((q) => q.subject === sub).sort((a, b) => (a.id < b.id ? -1 : 1));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     return pool;
   }
-  function weeklyQuestions(weekKey, track = "ALL") {
-    const rnd = seededRandom("ce-weekly-" + trackKey(weekKey, track));
-    if (track !== "ALL") return shuffledPool(track, rnd).slice(0, WEEKLY_SUBJECT_ITEMS);
+  // Take n items of the chosen difficulty; if a subject runs short, top up from the nearest difficulty.
+  function pickByDiff(pool, diff, n) {
+    const out = pool.filter((q) => diffOf(q) === diff).slice(0, n);
+    for (const d of DIFF_FALLBACK[diff]) { if (out.length >= n) break; out.push(...pool.filter((q) => diffOf(q) === d).slice(0, n - out.length)); }
+    return out;
+  }
+  function weeklyQuestions(weekKey, track = "ALL", diff = "medium") {
+    const rnd = seededRandom("ce-weekly-" + recKey(weekKey, track, diff));
+    if (track !== "ALL") return pickByDiff(shuffledPool(track, rnd), diff, WEEKLY_SUBJECT_ITEMS);
     const pick = [];
-    Object.keys(SUBJECTS).forEach((sub) => pick.push(...shuffledPool(sub, rnd).slice(0, WEEKLY_PER_SUBJECT)));
+    Object.keys(SUBJECTS).forEach((sub) => pick.push(...pickByDiff(shuffledPool(sub, rnd), diff, WEEKLY_PER_SUBJECT)));
     return pick;
   }
   function weeklyStreak(track = "ALL") {
     let key = isoWeek().key;
-    if (!store.weekly[trackKey(key, track)]) key = prevWeekKey(key); // this week not done yet: streak can still continue
+    if (!trackDoneInWeek(key, track)) key = prevWeekKey(key); // this week not done yet: streak can still continue
     let n = 0;
-    while (store.weekly[trackKey(key, track)]) { n++; key = prevWeekKey(key); }
+    while (trackDoneInWeek(key, track)) { n++; key = prevWeekKey(key); }
     return n;
   }
   function startWeekly() {
     const wk = isoWeek();
-    startSession(weeklyQuestions(wk.key, weeklyTrack), "exam", WEEKLY_MIN_PER_ITEM, { weekly: trackKey(wk.key, weeklyTrack), weeklyTrack });
+    startSession(weeklyQuestions(wk.key, weeklyTrack, weeklyDiff), "exam", WEEKLY_MIN_PER_ITEM,
+      { weekly: recKey(wk.key, weeklyTrack, weeklyDiff), weeklyTrack, weeklyDiff });
   }
 
   // ---------- levels (from weekly challenges completed) ----------
-  // Each completed weekly challenge (any track) = 50 XP + 10 XP per correct answer (best attempt counts).
+  // Each completed weekly challenge = (50 XP + 10 XP per correct answer) × difficulty bonus
+  // (Easy ×1, Medium ×1.5, Hard ×2). Best attempt per week, subject and difficulty counts.
   const LEVELS = [
     [0, "Reviewee"], [150, "Problem Solver"], [400, "Formula Master"], [800, "Mock Topnotcher"],
     [1400, "Board Ready"], [2200, "Board Passer"], [3200, "Topnotcher"],
   ];
-  const challengeXp = (r) => 50 + 10 * (r.correct || 0);
-  function levelInfo() {
-    const xp = Object.values(store.weekly || {}).reduce((a, r) => a + challengeXp(r), 0);
+  const challengeXp = (r, diff) => Math.round((50 + 10 * (r.correct || 0)) * DIFFS[diff][1]);
+  // track = "ALL" for the overall level, or a subject code for that subject's own level.
+  // A subject's XP comes from its own weekly challenges; the overall level counts every challenge.
+  function levelInfo(track = "ALL") {
+    const entries = Object.entries(store.weekly || {}).map(([k, r]) => [parseKey(k), r]).filter(([k]) => track === "ALL" || k.track === track);
+    const xp = entries.reduce((a, [k, r]) => a + challengeXp(r, k.diff), 0);
     let i = 0;
     while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1][0]) i++;
     const [base, name] = LEVELS[i];
     const next = LEVELS[i + 1];
     return { xp, level: i + 1, name, next: next ? next[0] : null, nextName: next ? next[1] : null,
-      progress: next ? (xp - base) / (next[0] - base) : 1, done: Object.keys(store.weekly || {}).length };
+      progress: next ? (xp - base) / (next[0] - base) : 1, done: entries.length };
   }
+
 
   const missedIds = () => Object.keys(store.attempts).filter((id) => store.attempts[id].lastCorrect === false);
 
   // ---------- state ----------
-  let setup = { subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all" };
+  let setup = { subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all", difficulty: "any" };
   const SOURCE_FILTERS = {
     all: ["All questions", () => true],
     recent: ["Recent past boards (2018–2019)", (q) => /201[89]/.test(q.source || "")],
@@ -125,26 +151,39 @@
     const missed = missedIds().length;
 
     const wk = isoWeek();
-    const wkDone = store.weekly[trackKey(wk.key, weeklyTrack)];
+    const wkDone = getRec(wk.key, weeklyTrack, weeklyDiff);
     const streak = weeklyStreak(weeklyTrack);
-    const wkCount = weeklyQuestions(wk.key, weeklyTrack).length;
+    const wkCount = weeklyQuestions(wk.key, weeklyTrack, weeklyDiff).length;
     const tracks = ["ALL", ...Object.keys(SUBJECTS)];
-    const lv = levelInfo();
+    const lv = levelInfo("ALL");
+    const subjLv = Object.keys(SUBJECTS).map((c) => [c, levelInfo(c), weeklyStreak(c)]);
     app.innerHTML = `
       <div class="card level">
         <div class="lvl-badge">${lv.level}</div>
         <div class="lvl-body">
-          <strong>Level ${lv.level} · ${lv.name}</strong>
+          <strong>Overall · Level ${lv.level} · ${lv.name}</strong>
           <div class="progress"><div style="width:${Math.round(lv.progress * 100)}%"></div></div>
           <div class="muted small">${lv.xp} XP · ${lv.done} challenge${lv.done === 1 ? "" : "s"} done${lv.next ? ` · ${lv.next - lv.xp} XP to ${lv.nextName}` : " · Max level!"}</div>
         </div>
       </div>
+      <div class="grid subj-levels">
+        ${subjLv.map(([c, l, st]) => `
+          <div class="card level small-level">
+            <div class="lvl-badge sm">${l.level}</div>
+            <div class="lvl-body">
+              <strong>${c}</strong> <span class="muted small">· ${l.name}</span>
+              <div class="progress"><div style="width:${Math.round(l.progress * 100)}%"></div></div>
+              <div class="muted small">${l.xp} XP · streak ${st} wk${l.next ? ` · ${l.next - l.xp} to next` : ""}</div>
+            </div>
+          </div>`).join("")}
+      </div>
 
       <div class="card weekly">
-        <div class="chips">${tracks.map((t) => `<button class="chip ${t === weeklyTrack ? "on" : ""}" data-track="${t}">${t === "ALL" ? "All subjects" : t}${store.weekly[trackKey(wk.key, t)] ? " ✓" : ""}</button>`).join("")}</div>
+        <div class="chips">${tracks.map((t) => `<button class="chip ${t === weeklyTrack ? "on" : ""}" data-track="${t}">${t === "ALL" ? "All subjects" : t}${trackDoneInWeek(wk.key, t) ? " ✓" : ""}</button>`).join("")}</div>
+        <div class="chips">${Object.entries(DIFFS).map(([d, [label, mult]]) => `<button class="chip diff-${d} ${d === weeklyDiff ? "on" : ""}" data-wdiff="${d}">${label} ×${mult}${getRec(wk.key, weeklyTrack, d) ? " ✓" : ""}</button>`).join("")}</div>
         <div>
           <div class="muted small">Weekly challenge · Week ${wk.week}, ${wk.year}</div>
-          <strong>${wkCount} items · ${wkCount * WEEKLY_MIN_PER_ITEM} minutes · ${weeklyTrack === "ALL" ? "all subjects" : esc(SUBJECTS[weeklyTrack])}</strong>
+          <strong>${DIFFS[weeklyDiff][0]} · ${wkCount} items · ${wkCount * WEEKLY_MIN_PER_ITEM} minutes · ${weeklyTrack === "ALL" ? "all subjects" : esc(SUBJECTS[weeklyTrack])}</strong>
           <div class="muted small">${wkDone ? `Your best: ${wkDone.correct}/${wkDone.total} (${pct(wkDone.correct, wkDone.total)}%)` : "Not taken yet this week"} · Streak: ${streak} week${streak === 1 ? "" : "s"}</div>
         </div>
         <button class="btn" id="weekly">${wkDone ? "Retake" : "Start"}</button>
@@ -182,6 +221,12 @@
             ${Object.entries(SOURCE_FILTERS).map(([k, [label, fn]]) => `<option value="${k}" ${setup.source === k ? "selected" : ""}>${label} (${QUESTIONS.filter(fn).length})</option>`).join("")}
           </select>
         </label>
+        <label class="row">Difficulty
+          <select id="difficulty">
+            <option value="any" ${setup.difficulty === "any" ? "selected" : ""}>Any</option>
+            ${Object.entries(DIFFS).map(([d, [label]]) => `<option value="${d}" ${setup.difficulty === d ? "selected" : ""}>${label} (${QUESTIONS.filter((q) => diffOf(q) === d && setup.subjects.includes(q.subject)).length})</option>`).join("")}
+          </select>
+        </label>
         <label class="row" id="timeRow" ${setup.mode === "exam" ? "" : "hidden"}>Minutes per item
           <input id="mpi" type="number" min="1" max="10" value="${setup.minutesPerItem}" />
         </label>
@@ -200,17 +245,20 @@
       renderHome();
     }));
     app.querySelector("#mode").addEventListener("change", (e) => { setup.mode = e.target.value; renderHome(); });
+    app.querySelector("#difficulty").addEventListener("change", (e) => { setup.difficulty = e.target.value; });
     app.querySelector("#source").addEventListener("change", (e) => { setup.source = e.target.value; });
     app.querySelector("#count").addEventListener("change", (e) => { setup.count = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#mpi").addEventListener("change", (e) => { setup.minutesPerItem = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#missedOnly").addEventListener("change", (e) => { setup.missedOnly = e.target.checked; });
     app.querySelector("#start").addEventListener("click", startQuiz);
     app.querySelector("#weekly").addEventListener("click", startWeekly);
+    app.querySelectorAll("[data-wdiff]").forEach((b) => b.addEventListener("click", () => { weeklyDiff = b.dataset.wdiff; renderHome(); }));
     app.querySelectorAll("[data-track]").forEach((b) => b.addEventListener("click", () => { weeklyTrack = b.dataset.track; renderHome(); }));
   }
 
   function startQuiz() {
-    let pool = QUESTIONS.filter((q) => setup.subjects.includes(q.subject) && SOURCE_FILTERS[setup.source][1](q));
+    let pool = QUESTIONS.filter((q) => setup.subjects.includes(q.subject) && SOURCE_FILTERS[setup.source][1](q)
+      && (setup.difficulty === "any" || diffOf(q) === setup.difficulty));
     if (setup.missedOnly) {
       const m = new Set(missedIds());
       pool = pool.filter((q) => m.has(q.id));
@@ -257,7 +305,7 @@
       <div class="progress"><div style="width:${pct(quiz.i, n)}%"></div></div>
       <div class="card">
         <div class="qhead">
-          <span>${quiz.weekly ? "🏆 Weekly · " : ""}Item ${quiz.i + 1} of ${n} · <span class="tag">${it.q.subject}</span> <span class="tag">${esc(it.q.topic)}</span>${it.q.source ? ` <span class="tag">${esc(it.q.source)}</span>` : ""}</span>
+          <span>${quiz.weekly ? "🏆 Weekly · " : ""}Item ${quiz.i + 1} of ${n} · <span class="tag">${it.q.subject}</span> <span class="tag diff-${diffOf(it.q)}">${DIFFS[diffOf(it.q)][0]}</span> <span class="tag">${esc(it.q.topic)}</span>${it.q.source ? ` <span class="tag">${esc(it.q.source)}</span>` : ""}</span>
           ${quiz.mode === "exam" ? `<span class="timer">${fmtTime(quiz.secondsLeft)}</span>` : ""}
         </div>
         <p class="stem">${esc(it.q.q)}</p>
@@ -317,13 +365,14 @@
     }
     let weeklyNote = "";
     if (quiz.weekly) {
-      const before = levelInfo();
+      const before = levelInfo(quiz.weeklyTrack);
       const prev = store.weekly[quiz.weekly];
       if (!prev || correct > prev.correct) store.weekly[quiz.weekly] = { correct, total, date: new Date().toISOString() };
       save();
-      const after = levelInfo();
-      weeklyNote = `Weekly challenge ${quiz.weekly.replace(":", " · ")}: best ${store.weekly[quiz.weekly].correct}/${total} · streak ${weeklyStreak(quiz.weeklyTrack)} week(s) · +${after.xp - before.xp} XP`
-        + (after.level > before.level ? ` · Level up! You are now Level ${after.level}: ${after.name}` : ` · Level ${after.level}: ${after.name}`);
+      const after = levelInfo(quiz.weeklyTrack);
+      const trackName = quiz.weeklyTrack === "ALL" ? "Overall" : quiz.weeklyTrack;
+      weeklyNote = `Weekly challenge ${quiz.weekly.replace(":", " · ").replace("@", " · ")}: best ${store.weekly[quiz.weekly].correct}/${total} · streak ${weeklyStreak(quiz.weeklyTrack)} week(s) · +${after.xp - before.xp} XP`
+        + (after.level > before.level ? ` · Level up! ${trackName} Level ${after.level}: ${after.name}` : ` · ${trackName} Level ${after.level}: ${after.name}`);
     }
     renderResults(answered, correct, total, weeklyNote);
     quiz = null;

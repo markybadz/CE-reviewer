@@ -135,3 +135,11 @@ th { color: var(--muted); font-weight: 600; font-size: 14px; }
   background: var(--accent); color: #fff; font-size: 22px; font-weight: 800; }
 .lvl-body { flex: 1; }
 .lvl-body .progress { margin: 6px 0 4px; }
+.subj-levels { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 14px; gap: 10px; }
+.subj-levels .card { margin-bottom: 0; padding: 12px; }
+.lvl-badge.sm { flex-basis: 36px; height: 36px; font-size: 16px; }
+.tag.diff-easy, .chip.diff-easy.on { background: var(--good-bg); color: var(--good); border-color: var(--good); }
+.tag.diff-medium { background: color-mix(in srgb, #d08a00 15%, transparent); color: #a86f00; border-color: #d08a00; }
+.chip.diff-medium.on { background: #d08a00; border-color: #d08a00; color: #fff; }
+.tag.diff-hard, .chip.diff-hard.on { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+.chip.diff-easy.on, .chip.diff-hard.on { font-weight: 600; }
