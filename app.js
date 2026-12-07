@@ -138,7 +138,7 @@
       <div class="progress"><div style="width:${pct(quiz.i, n)}%"></div></div>
       <div class="card">
         <div class="qhead">
-          <span>Item ${quiz.i + 1} of ${n} · <span class="tag">${it.q.subject}</span> <span class="tag">${esc(it.q.topic)}</span></span>
+          <span>Item ${quiz.i + 1} of ${n} · <span class="tag">${it.q.subject}</span> <span class="tag">${esc(it.q.topic)}</span>${it.q.source ? ` <span class="tag">${esc(it.q.source)}</span>` : ""}</span>
           ${quiz.mode === "exam" ? `<span class="timer">${fmtTime(quiz.secondsLeft)}</span>` : ""}
         </div>
         <p class="stem">${esc(it.q.q)}</p>
