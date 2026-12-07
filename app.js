@@ -277,13 +277,67 @@
     });
   }
 
+  function renderRefs() {
+    stopTimer();
+    const refs = (window.REFERENCES || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0));
+    const withFiles = !!window.REFERENCE_FILES_INCLUDED;
+    const groups = {};
+    refs.forEach((r) => { const k = r.book ? "Reference books" : r.year ? String(r.year) : "Compilations"; (groups[k] = groups[k] || []).push(r); });
+    const order = Object.keys(groups).sort((a, b) => {
+      const rank = (k) => (k === "Reference books" ? -2 : k === "Compilations" ? -1 : +k);
+      return rank(b) - rank(a);
+    });
+    app.innerHTML = `
+      <h2>References</h2>
+      <p class="sub">${refs.length} past board exams and reference books used as sources for the question bank.
+        ${withFiles ? "Tap one to open the PDF." : "The PDFs themselves are kept privately and are not part of this online app."}</p>
+      ${order.map((k) => `
+        <div class="card">
+          <h3 class="grp">${esc(k)}</h3>
+          ${groups[k].map((r) => `
+            <div class="ref">
+              ${withFiles ? `<a href="references/${encodeURIComponent(r.file)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : `<span>${esc(r.title)}</span>`}
+              <div class="muted small">${r.subjects.map((s) => `<span class="tag">${s}</span>`).join(" ")} · ${r.pages} pages</div>
+            </div>`).join("")}
+        </div>`).join("")}`;
+  }
+
   // ---------- nav ----------
+  const VIEWS = { home: renderHome, stats: renderStats, refs: renderRefs };
   document.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => {
-    if (quiz && !confirmLeave()) return;
+    stopTimer();
     quiz = null;
-    (el.dataset.go === "stats" ? renderStats : renderHome)();
+    (VIEWS[el.dataset.go] || renderHome)();
   }));
-  function confirmLeave() { stopTimer(); return true; }
+
+  // ---------- install on phones (PWA) ----------
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  let installEvt = null;
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  function showInstall(html, onClick) {
+    if (standalone || localStorage.getItem("ce-install-dismissed")) return;
+    let bar = document.getElementById("install");
+    if (!bar) { bar = document.createElement("div"); bar.id = "install"; document.body.appendChild(bar); }
+    bar.innerHTML = `<span>${html}</span>${onClick ? `<button class="btn" id="doInstall">Install</button>` : ""}<button class="link" id="noInstall">Not now</button>`;
+    if (onClick) bar.querySelector("#doInstall").addEventListener("click", onClick);
+    bar.querySelector("#noInstall").addEventListener("click", () => { localStorage.setItem("ce-install-dismissed", "1"); bar.remove(); });
+  }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installEvt = e;
+    showInstall("Install CE Reviewer on this phone. It works offline.", async () => {
+      installEvt.prompt();
+      await installEvt.userChoice;
+      installEvt = null;
+      const bar = document.getElementById("install"); if (bar) bar.remove();
+    });
+  });
+  if (isIOS && !standalone) {
+    showInstall("To install on iPhone: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.");
+  }
 
   renderHome();
 })();

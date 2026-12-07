@@ -13,6 +13,19 @@ A practice app for the Philippine Civil Engineering licensure exam. It covers th
 - **Retry missed items**: run a session with only the questions you got wrong last time.
 - **Progress page**: coverage and accuracy per subject, weakest topics, and recent session scores. Progress is saved in the browser (localStorage).
 
+## Install on a phone (free)
+
+The app is a Progressive Web App, so it installs from the browser on any Android brand or iPhone, with no app store and no cost. Once installed it opens full screen and works offline.
+
+- **Android (Samsung, Xiaomi, Oppo, Vivo, realme, etc.)**: open the app link in Chrome, then tap **Install** on the banner (or ⋮ menu → **Install app / Add to Home screen**).
+- **iPhone / iPad**: open the link in Safari, tap **Share**, then **Add to Home Screen**.
+
+Installing needs the app served over HTTPS (for example GitHub Pages or Netlify). Opening `index.html` directly from disk works for studying but can't be installed.
+
+## Reference PDFs
+
+The References tab lists the past board exams and books the questions are drawn from (`data/references.js`). The PDFs are not committed. For local use, copy them into `references/` and set `REFERENCE_FILES_INCLUDED = true` in `data/references.js`; the tab then links to each file.
+
 ## Run it
 
 No install or build step. Open `index.html` in a browser, or serve the folder:

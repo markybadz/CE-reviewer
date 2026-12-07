@@ -88,3 +88,27 @@ th { color: var(--muted); font-weight: 600; font-size: 14px; }
 .ok { color: var(--good); font-weight: 600; }
 .no { color: var(--bad); font-weight: 600; }
 .muted { color: var(--muted); }
+
+.grp { margin: 0 0 6px; font-size: 16px; color: var(--muted); }
+.ref { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ref:last-child { border-bottom: 0; }
+.ref a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.small { font-size: 13px; margin-top: 4px; }
+#install {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 5;
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.15);
+}
+#install span { flex: 1 1 200px; }
+
+@media (max-width: 520px) {
+  .topbar { padding: 10px 12px; }
+  .brand { font-size: 16px; }
+  nav { gap: 0; }
+  .link { padding: 6px 6px; font-size: 14px; }
+  main { padding: 14px 12px; }
+  .stem { font-size: 17px; }
+  .actions .btn { flex: 1 1 auto; }
+  th, td { padding: 6px 4px; font-size: 14px; }
+}
