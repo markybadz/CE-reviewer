@@ -2,7 +2,7 @@
 // common-mistake distractors in code, and writes the worked solution with the actual numbers.
 // Every page load makes a fresh set (PER_TEMPLATE items per template) and adds them to QUESTIONS.
 (function () {
-  const PER_TEMPLATE = 4;
+  const PER_TEMPLATE = 8;
   const SRC = "Random practice (new numbers each session)";
   const rnd = (a, b, step = 1) => { const n = Math.round((b - a) / step); return +(a + step * Math.floor(Math.random() * (n + 1))).toFixed(6); };
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -21,7 +21,7 @@
   }
   function text(A, wrongs) { const ch = shuffle([A, ...wrongs.slice(0, 3)]); return { choices: ch, answer: ch.indexOf(A) }; }
   const T = [];
-  const add = (id, subject, area, topic, syl, make) => T.push({ id, subject, area, topic, syl, make });
+  const add = (id, subject, area, topic, syl, make, level) => T.push({ id, subject, area, topic, syl, make, level });
   const PA = (i, n) => (1 - Math.pow(1 + i, -n)) / i;
 
   // ---------------- MSTE: Mathematics & Economy ----------------
@@ -372,9 +372,391 @@
       solution: `ΣM_right = 0: R_L(${L}) = ${P}(${L - a})${w ? ` + ${w}(${L})(${L / 2})` : ""} → R_L = ${f(RL)} kN` };
   });
 
+  // ================= Batch 2: more structural, hydro and geotech (mostly Medium/Hard) =================
+  const PSAD = "PSAD", HGE = "HGE", MS = "Mechanics & Strength", SD = "Structural Design", HY = "Hydraulics", GT = "Geotechnical";
+  add("propped", PSAD, MS, "Indeterminate Beams", "PSAD 3.8", () => {
+    const w = rnd(10, 40), L = rnd(4, 10, 0.5), R = 3 * w * L / 8, Mpos = 9 * w * L * L / 128, Mneg = w * L * L / 8;
+    return { q: `A propped cantilever (fixed at A, simply supported at B) spans ${L} m with ${w} kN/m. Find the maximum positive moment.`,
+      ...num(Mpos, [Mneg, w * L * L / 8 * 0.5, w * L * L / 24], 2, "kN·m"),
+      solution: `R_B = 3wL/8 = ${f(R)} kN. Zero shear at x = 3L/8 = ${f(3 * L / 8)} m from B. M+ = R_B²/(2w) = 9wL²/128 = ${f(Mpos)} kN·m. (Fixed-end moment = wL²/8 = ${f(Mneg)} kN·m)` };
+  }, "hard");
+  add("fempt", PSAD, SD, "Indeterminate Beams", "PSAD 3.8", () => {
+    const L = rnd(4, 12), a = rnd(1, L - 1), b = L - a, P = rnd(20, 200, 10), MA = P * a * b * b / (L * L), MB = P * a * a * b / (L * L);
+    return { q: `A fixed-ended beam ${L} m long carries ${P} kN at ${a} m from the left end. Find the fixed-end moment at the left end.`,
+      ...num(MA, [MB, P * L / 8, P * a * b / L], 2, "kN·m"), solution: `M_A = Pab²/L² = ${P}(${a})(${b})²/${L}² = ${f(MA)} kN·m (M_B = Pa²b/L² = ${f(MB)} kN·m)` };
+  }, "medium");
+  add("threemom", PSAD, SD, "Structural Analysis – Continuous Beams", "PSAD 4.4", () => {
+    const w = rnd(10, 40), L1 = rnd(4, 10), L2 = rnd(4, 10), M = w * (L1 ** 3 + L2 ** 3) / (8 * (L1 + L2));
+    return { q: `A two-span continuous beam (spans ${L1} m and ${L2} m, simply supported at the ends) carries ${w} kN/m on both spans. Find the moment at the middle support.`,
+      ...num(M, [w * Math.max(L1, L2) ** 2 / 8, w * (L1 * L1 + L2 * L2) / 16, w * ((L1 + L2) / 2) ** 2 / 12], 2, "kN·m"),
+      solution: `Three-moment equation: 2M_B(L₁ + L₂) = −wL₁³/4 − wL₂³/4 → |M_B| = w(L₁³ + L₂³)/[8(L₁ + L₂)] = ${w}(${L1 ** 3} + ${L2 ** 3})/(8 × ${L1 + L2}) = ${f(M)} kN·m (hogging)` };
+  }, "hard");
+  add("overhang", PSAD, MS, "Statics – Beam Reactions", "PSAD 1.4.1", () => {
+    const L = rnd(4, 10), c = rnd(1, 3), P = rnd(10, 80, 5), w = rnd(5, 30), RB = (w * L * L / 2 + P * (L + c)) / L, RA = w * L + P - RB;
+    return { q: `A beam rests on supports A and B, ${L} m apart, with a ${c} m overhang past B. It carries ${w} kN/m between the supports and ${P} kN at the overhang tip. Find the reaction at B.`,
+      ...num(RB, [RA, (w * L * L / 2 + P * L) / L, w * L / 2 + P], 2, "kN"),
+      solution: `ΣM_A = 0: R_B(${L}) = ${w}(${L})(${L / 2}) + ${P}(${L + c}) → R_B = ${f(RB)} kN; R_A = ${f(RA)} kN` };
+  }, "medium");
+  add("trusssec", PSAD, MS, "Statics – Trusses", "PSAD 1.3.2", () => {
+    const n = pickOne([4, 6, 8]), p = rnd(2, 5, 0.5), h = rnd(2, 5, 0.5), P = rnd(10, 60, 5), k = rnd(1, n / 2), R = P * (n - 1) / 2;
+    const M = R * k * p - P * p * (k * (k - 1) / 2), F = M / h;
+    return { q: `A parallel-chord truss has ${n} panels of ${p} m, depth ${h} m, and ${P} kN at every interior bottom joint. Find the chord force whose moment center is the joint ${k} panel${k > 1 ? "s" : ""} from the left support.`,
+      ...num(F, [R * k * p / h, M / p, (M + P * p) / h], 2, "kN"),
+      solution: `R = ${n - 1}(${P})/2 = ${f(R)} kN. M at x = ${f(k * p)} m: ${f(R)}(${f(k * p)}) ${k > 1 ? `− ${P}(${p})(${k * (k - 1) / 2})` : ""} = ${f(M)} kN·m. F = M/h = ${f(F)} kN (compression in top chord / tension in bottom chord)` };
+  }, "hard");
+  add("eccentric", PSAD, MS, "Strength – Combined Stresses", "PSAD 3.6.3", () => {
+    const b = rnd(200, 500, 50), d = rnd(300, 700, 50), P = rnd(200, 2000, 50), e = rnd(20, 150, 10), A = b * d, S = b * d * d / 6;
+    const smax = P * 1000 / A + P * 1000 * e / S, smin = P * 1000 / A - P * 1000 * e / S;
+    return { q: `A short ${b} × ${d} mm column carries ${P} kN applied ${e} mm off-center along the ${d} mm direction. Find the maximum compressive stress.`,
+      ...num(smax, [P * 1000 / A, smin, P * 1000 * e / S], 2, "MPa"),
+      solution: `σ = P/A ± Pe/S = ${f(P * 1000 / A)} ± ${f(P * 1000 * e / S)}. Max = ${f(smax)} MPa, min = ${f(smin)} MPa${smin < 0 ? " (tension: e is outside the kern, d/6 = " + f(d / 6, 1) + " mm)" : ""}` };
+  }, "medium");
+  add("mohr", PSAD, MS, "Strength – Principal Stresses", "PSAD 3.6.4", () => {
+    const sx = rnd(-100, 150, 10), sy = rnd(-100, 100, 10), t = rnd(10, 80, 5), c = (sx + sy) / 2, R = Math.hypot((sx - sy) / 2, t);
+    return pickOne([true, false])
+      ? { q: `At a point, σx = ${sx} MPa, σy = ${sy} MPa and τxy = ${t} MPa. Find the maximum in-plane shear stress.`, ...num(R, [t, (sx - sy) / 2 || t * 1.3, c + R], 2, "MPa"), solution: `τ_max = √[((σx − σy)/2)² + τ²] = √(${f((sx - sy) / 2)}² + ${t}²) = ${f(R)} MPa` }
+      : { q: `At a point, σx = ${sx} MPa, σy = ${sy} MPa and τxy = ${t} MPa. Find the maximum principal stress.`, ...num(c + R, [c - R, R, Math.max(sx, sy) + t], 2, "MPa"), solution: `σ₁ = (σx + σy)/2 + √[((σx − σy)/2)² + τ²] = ${f(c)} + ${f(R)} = ${f(c + R)} MPa` };
+  }, "hard");
+  add("parallelbar", PSAD, MS, "Strength – Indeterminate Axial", "PSAD 3.3", () => {
+    const P = rnd(100, 600, 10), As = rnd(500, 2000, 100), Ac = rnd(20000, 90000, 5000), n = pickOne([8, 9, 10]), Fs = P * As * n / (As * n + Ac), Fc = P - Fs;
+    return { q: `A short column has ${As} mm² of steel and ${Ac.toLocaleString()} mm² of concrete acting together (n = Es/Ec = ${n}). It carries ${P} kN. How much load does the steel take?`,
+      ...num(Fs, [Fc, P * As / (As + Ac), P / 2], 2, "kN"),
+      solution: `Equal strains: Fs/Fc = nAs/Ac. Fs = P·nAs/(nAs + Ac) = ${P}(${n * As})/(${n * As} + ${Ac}) = ${f(Fs)} kN; concrete ${f(Fc)} kN` };
+  }, "hard");
+  add("wallrod", PSAD, MS, "Strength – Indeterminate Axial", "PSAD 3.3", () => {
+    const L = rnd(1, 4, 0.25), a = rnd(0.25, L - 0.25, 0.25), P = rnd(20, 200, 10), RL = P * (L - a) / L;
+    return { q: `A uniform bar ${L} m long is fixed between two rigid walls. A ${P} kN axial load acts at ${a} m from the left wall. Find the left wall reaction.`,
+      ...num(RL, [P * a / L, P / 2, P], 2, "kN"), solution: `Compatibility (no net change in length): R_L·a = R_R·(L − a) and R_L + R_R = P → R_L = P(L − a)/L = ${f(RL)} kN` };
+  }, "medium");
+  add("spring", PSAD, MS, "Strength – Helical Springs", "PSAD 3.5", () => {
+    const P = rnd(100, 2000, 50), R = rnd(20, 80, 5), d = rnd(6, 20), n = rnd(6, 20), G = 80000, delta = 64 * P * R ** 3 * n / (G * d ** 4);
+    return { q: `A helical spring with mean radius ${R} mm, wire diameter ${d} mm and ${n} active coils (G = 80 GPa) carries ${P} N. Find the deflection.`,
+      ...num(delta, [delta / 2, delta * 2, 8 * P * R ** 3 * n / (G * d ** 4)], 2, "mm"), solution: `δ = 64PR³n/(Gd⁴) = 64(${P})(${R})³(${n})/(80,000 × ${d}⁴) = ${f(delta)} mm` };
+  }, "medium");
+  add("weld", PSAD, SD, "Steel – Welded Connections", "PSAD 3.16.2", () => {
+    const t = pickOne([6, 8, 10, 12]), L = rnd(100, 400, 25), Fu = pickOne([415, 485]), P = 0.707 * t * L * 0.3 * Fu / 1000;
+    return { q: `A ${t} mm fillet weld has a total length of ${L} mm. Allowable shear on the throat is 0.30Fu with Fu = ${Fu} MPa. Find its capacity.`,
+      ...num(P, [P / 0.707, t * L * 0.4 * Fu / 1000, P * 2], 1, "kN"), solution: `Throat = 0.707(${t}) = ${f(0.707 * t, 3)} mm. P = 0.707tL(0.3Fu) = ${f(0.707 * t, 3)}(${L})(${f(0.3 * Fu, 1)}) = ${f(P, 1)} kN` };
+  }, "easy");
+  add("tension", PSAD, SD, "Steel – Tension Members", "PSAD 6.2", () => {
+    const b = rnd(150, 300, 10), t = rnd(10, 25), nh = rnd(1, 3), dh = pickOne([20, 22, 24, 26]), Fy = pickOne([248, 345]), Fu = Fy === 248 ? 400 : 450, U = pickOne([0.85, 0.9, 1.0]);
+    const Ag = b * t, An = (b - nh * dh) * t, Ty = 0.6 * Fy * Ag / 1000, Tf = 0.5 * Fu * U * An / 1000, T = Math.min(Ty, Tf);
+    return { q: `A ${b} × ${t} mm plate has ${nh} hole${nh > 1 ? "s" : ""} of ${dh} mm across a section. Fy = ${Fy}, Fu = ${Fu} MPa, U = ${U}. Find the ASD allowable tensile load.`,
+      ...num(T, [Math.max(Ty, Tf), 0.6 * Fy * An / 1000, 0.5 * Fu * An / 1000 + 1], 1, "kN"),
+      solution: `Ag = ${Ag}, An = (${b} − ${nh * dh})(${t}) = ${An} mm². Yield: 0.6FyAg = ${f(Ty, 1)} kN. Fracture: 0.5FuUAn = ${f(Tf, 1)} kN. Allowable = ${f(T, 1)} kN` };
+  }, "medium");
+  add("fa", PSAD, SD, "Steel – Compression Members", "PSAD 6.4", () => {
+    const Fy = pickOne([248, 345]), E = 200000, KLr = rnd(30, 180, 5), Cc = Math.sqrt(2 * Math.PI ** 2 * E / Fy);
+    let Fa, how;
+    if (KLr <= Cc) { const FS = 5 / 3 + 3 / 8 * KLr / Cc - KLr ** 3 / (8 * Cc ** 3); Fa = (1 - KLr ** 2 / (2 * Cc ** 2)) * Fy / FS; how = `KL/r ≤ Cc: FS = 5/3 + 3(KL/r)/(8Cc) − (KL/r)³/(8Cc³) = ${f(FS, 3)}; Fa = [1 − (KL/r)²/(2Cc²)]Fy/FS`; }
+    else { Fa = 12 * Math.PI ** 2 * E / (23 * KLr ** 2); how = `KL/r > Cc: Fa = 12π²E/[23(KL/r)²]`; }
+    return { q: `Using NSCP/AISC ASD, find the allowable compressive stress Fa for KL/r = ${KLr} and Fy = ${Fy} MPa.`,
+      ...num(Fa, [0.6 * Fy, Math.PI ** 2 * E / KLr ** 2, Fa * 5 / 3], 1, "MPa"), solution: `Cc = √(2π²E/Fy) = ${f(Cc, 1)}. ${how} = ${f(Fa, 1)} MPa` };
+  }, "hard");
+  add("rcAs", PSAD, SD, "Reinforced Concrete – Flexure", "PSAD 7.2", () => {
+    const b = rnd(250, 400, 50), d = rnd(400, 650, 25), fc = pickOne([21, 28, 35]), fy = pickOne([275, 415]), Mu = rnd(80, 350, 10);
+    const Rn = Mu * 1e6 / (0.9 * b * d * d), m = fy / (0.85 * fc), disc = 1 - 2 * m * Rn / fy;
+    if (disc <= 0.1) return null;
+    const rho = (1 - Math.sqrt(disc)) / m, As = Math.max(rho, 1.4 / fy) * b * d;
+    return { q: `A ${b} mm wide beam with d = ${d} mm must resist Mu = ${Mu} kN·m (assume tension-controlled, φ = 0.90). f'c = ${fc} MPa, fy = ${fy} MPa. Find the required steel area.`,
+      ...num(As, [Mu * 1e6 / (0.9 * fy * d), Mu * 1e6 / (0.9 * fy * 0.9 * d) * 1.15, rho * b * d * 1.25], 0, "mm²"),
+      solution: `Rn = Mu/(φbd²) = ${f(Rn, 3)} MPa. m = fy/(0.85f'c) = ${f(m, 2)}. ρ = (1/m)[1 − √(1 − 2mRn/fy)] = ${f(rho, 5)}${rho < 1.4 / fy ? ` < ρmin = ${f(1.4 / fy, 5)}, use ρmin` : ""}. As = ρbd = ${f(As, 0)} mm²` };
+  }, "hard");
+  add("stirrup", PSAD, SD, "Reinforced Concrete – Stirrups", "PSAD 7.3", () => {
+    const b = rnd(250, 400, 50), d = rnd(400, 650, 25), fc = pickOne([21, 28]), fyt = pickOne([275, 415]), db = pickOne([10, 12]), Vc = 0.17 * Math.sqrt(fc) * b * d / 1000;
+    const Vu = Math.round((0.75 * Vc + rnd(40, 250, 10)) / 5) * 5, Vs = Vu / 0.75 - Vc, Av = 2 * Math.PI * db * db / 4, s = Av * fyt * d / (Vs * 1000);
+    return { q: `A ${b} × ${d} mm (d) beam has Vu = ${Vu} kN. f'c = ${fc} MPa, fyt = ${fyt} MPa, ${db} mm two-legged stirrups, φ = 0.75. Find the required spacing (before code maximums).`,
+      ...num(s, [Av * fyt * d / (Vu * 1000), s * 2, Av * fyt * d / ((Vu - Vc) * 1000)], 0, "mm"),
+      solution: `Vc = 0.17√f'c bd = ${f(Vc, 1)} kN. Vs = Vu/φ − Vc = ${f(Vu / 0.75, 1)} − ${f(Vc, 1)} = ${f(Vs, 1)} kN. s = Av fyt d/Vs = ${f(Av, 1)}(${fyt})(${d})/${f(Vs * 1000, 0)} = ${f(s, 0)} mm` };
+  }, "hard");
+  add("punch", PSAD, SD, "Reinforced Concrete – Footings", "PSAD 7.8", () => {
+    const B = rnd(1.8, 3.6, 0.1), c = rnd(0.3, 0.6, 0.05), d = rnd(0.3, 0.6, 0.025), Pu = rnd(800, 3000, 50), fc = pickOne([21, 28]), qu = Pu / (B * B);
+    const Vu = qu * (B * B - (c + d) ** 2), b0 = 4 * (c + d) * 1000, phiVc = 0.75 * 0.33 * Math.sqrt(fc) * b0 * d * 1000 / 1000;
+    return { q: `A ${f(B, 1)} m square footing supports a ${f(c * 1000, 0)} mm square column with Pu = ${Pu} kN. Effective depth d = ${f(d * 1000, 0)} mm. Find the punching shear Vu.`,
+      ...num(Vu, [qu * (B * B - c * c), qu * (B * B - (c + 2 * d) ** 2), Pu], 1, "kN"),
+      solution: `qu = Pu/B² = ${f(qu, 1)} kPa. Critical section at d/2: side c + d = ${f(c + d, 3)} m. Vu = qu[B² − (c + d)²] = ${f(Vu, 1)} kN. (φVc = 0.75(0.33√f'c)b₀d = ${f(phiVc, 1)} kN with b₀ = ${f(b0, 0)} mm)` };
+  }, "hard");
+  add("seismic", PSAD, SD, "Loads – Seismic Base Shear", "PSAD 4.1.2", () => {
+    const W = rnd(5000, 40000, 500), Ca = pickOne([0.36, 0.40, 0.44]), Cv = pickOne([0.54, 0.56, 0.64, 0.84]), I = pickOne([1.0, 1.25]), R = pickOne([8.5, 7.0, 5.5]), T = rnd(0.3, 1.5, 0.05);
+    const V1 = Cv * I * W / (R * T), Vmax = 2.5 * Ca * I * W / R, Vmin = 0.11 * Ca * I * W, V = Math.min(Math.max(V1, Vmin), Vmax);
+    return { q: `NSCP 2015 static procedure: W = ${W.toLocaleString()} kN, Ca = ${Ca}, Cv = ${Cv}, I = ${I}, R = ${R}, T = ${f(T)} s. Find the design base shear.`,
+      ...num(V, [V1 === V ? Vmax : V1, Vmin === V ? Vmax * 0.8 : Vmin, Cv * W / (R * T)], 1, "kN"),
+      solution: `V = CvIW/(RT) = ${f(V1, 1)}; max 2.5CaIW/R = ${f(Vmax, 1)}; min 0.11CaIW = ${f(Vmin, 1)}. Use V = ${f(V, 1)} kN` };
+  }, "hard");
+  add("prestress", PSAD, SD, "Prestressed Concrete", "PSAD 7.10", () => {
+    const b = rnd(250, 400, 50), h = rnd(500, 900, 50), P = rnd(500, 2500, 100), e = rnd(50, Math.floor(h / 3 / 10) * 10, 10), M = rnd(50, 400, 10), A = b * h, S = b * h * h / 6;
+    const top = -P * 1000 / A + P * 1000 * e / S - M * 1e6 / S, bot = -P * 1000 / A - P * 1000 * e / S + M * 1e6 / S, which = pickOne(["top", "bottom"]);
+    const ans = which === "top" ? top : bot;
+    return { q: `A ${b} × ${h} mm prestressed beam has P = ${P} kN at ${e} mm below the centroid and a service moment of ${M} kN·m. Find the ${which} fiber stress (+ tension, − compression).`,
+      ...num(ans, [which === "top" ? bot : top, -P * 1000 / A, ans + 2 * P * 1000 * e / S * (which === "top" ? -1 : 1)], 2, "MPa"),
+      solution: `P/A = ${f(P * 1000 / A)}, Pe/S = ${f(P * 1000 * e / S)}, M/S = ${f(M * 1e6 / S)} MPa. Top = −P/A + Pe/S − M/S = ${f(top)}; bottom = −P/A − Pe/S + M/S = ${f(bot)} MPa` };
+  }, "hard");
+  add("timbercol", PSAD, SD, "Timber – Columns", "PSAD 5.4", () => {
+    const d = pickOne([100, 150, 200, 250]), L = rnd(2, 5, 0.25), E = rnd(6000, 12000, 500), Fc = rnd(7, 12, 0.5), r = L * 1000 / d, Fp = Math.min(0.3 * E / (r * r), Fc), P = Fp * d * d / 1000;
+    return { q: `A ${d} mm square timber column is ${L} m long (Le = L). E = ${E.toLocaleString()} MPa, Fc = ${Fc} MPa. Using F'c = 0.3E/(Le/d)² ≤ Fc, find the allowable load.`,
+      ...num(P, [Fc * d * d / 1000 === P ? 0.3 * E / (r * r) * d * d / 1000 + 5 : Fc * d * d / 1000, P / 2, 0.3 * E / r * d * d / 1000 / 10], 1, "kN"),
+      solution: `Le/d = ${f(r, 2)}. 0.3E/(Le/d)² = ${f(0.3 * E / (r * r), 3)} MPa; F'c = ${f(Fp, 3)} MPa. P = F'c·d² = ${f(P, 1)} kN` };
+  }, "medium");
+  add("atwood", PSAD, MS, "Dynamics – Newton's Second Law", "PSAD 2.2.1", () => {
+    const m1 = rnd(5, 40), m2 = rnd(1, m1 - 1), a = (m1 - m2) * 9.81 / (m1 + m2), T = 2 * m1 * m2 * 9.81 / (m1 + m2);
+    return pickOne([true, false])
+      ? { q: `Masses of ${m1} kg and ${m2} kg hang over a light frictionless pulley. Find their acceleration.`, ...num(a, [(m1 - m2) * 9.81 / m1, 9.81, (m1 + m2) * 9.81 / (m1 - m2) / 10], 3, "m/s²"), solution: `a = (m₁ − m₂)g/(m₁ + m₂) = ${m1 - m2}(9.81)/${m1 + m2} = ${f(a, 3)} m/s²` }
+      : { q: `Masses of ${m1} kg and ${m2} kg hang over a light frictionless pulley. Find the cable tension.`, ...num(T, [m1 * 9.81, m2 * 9.81, (m1 + m2) * 9.81 / 2], 2, "N"), solution: `T = 2m₁m₂g/(m₁ + m₂) = 2(${m1})(${m2})(9.81)/${m1 + m2} = ${f(T)} N` };
+  }, "medium");
+  add("Isection", PSAD, MS, "Statics – Moment of Inertia", "PSAD 1.5.3", () => {
+    const bf = rnd(150, 300, 10), tf = rnd(10, 25), tw = rnd(8, 15), hw = rnd(200, 500, 10), H = hw + 2 * tf;
+    const I = (bf * H ** 3 - (bf - tw) * hw ** 3) / 12;
+    return { q: `A symmetric I-section has flanges ${bf} × ${tf} mm and a web ${tw} mm thick with clear height ${hw} mm. Find I about the strong axis (× 10⁶ mm⁴).`,
+      ...num(I / 1e6, [bf * H ** 3 / 12 / 1e6, (2 * bf * tf ** 3 / 12 + tw * hw ** 3 / 12) / 1e6, (bf * H ** 3 - bf * hw ** 3) / 12 / 1e6], 2),
+      solution: `I = [b_f H³ − (b_f − t_w)h_w³]/12 with H = ${H} mm = [${bf}(${H})³ − ${bf - tw}(${hw})³]/12 = ${f(I / 1e6)} × 10⁶ mm⁴` };
+  }, "hard");
+  add("holecentroid", PSAD, MS, "Statics – Centroids", "PSAD 1.5.2", () => {
+    const B = rnd(200, 400, 20), Hh = rnd(200, 500, 20), D = rnd(40, Math.min(B, Hh) / 2, 10), yc = rnd(D, Hh - D, 10), A1 = B * Hh, A2 = Math.PI * D * D / 4, y = (A1 * Hh / 2 - A2 * yc) / (A1 - A2);
+    return { q: `A ${B} × ${Hh} mm rectangular plate has a ${D} mm circular hole centered ${yc} mm above the base. Find the centroid height of the remaining area.`,
+      ...num(y, [Hh / 2, (A1 * Hh / 2 + A2 * yc) / (A1 + A2), (A1 * Hh / 2 - A2 * yc) / A1], 2, "mm"),
+      solution: `ȳ = (A₁y₁ − A₂y₂)/(A₁ − A₂) = (${A1}(${Hh / 2}) − ${f(A2, 1)}(${yc}))/(${A1} − ${f(A2, 1)}) = ${f(y)} mm` };
+  }, "medium");
+  // ---------------- HGE batch 2 ----------------
+  add("venturi", HGE, HY, "Fluid Flow – Venturi Meter", "Hyd 1.3", () => {
+    const D1 = rnd(150, 400, 25), D2 = rnd(75, D1 - 50, 25), hm = rnd(50, 400, 10), sm = 13.6, A2 = Math.PI * (D2 / 1000) ** 2 / 4, r = (D2 / D1) ** 4, dh = hm / 1000 * (sm - 1), C = pickOne([0.96, 0.98, 1.0]);
+    const Q = C * A2 * Math.sqrt(2 * 9.81 * dh / (1 - r)) * 1000;
+    return { q: `A ${D1} × ${D2} mm venturi meter carries water. A mercury manometer reads ${hm} mm. With C = ${C}, find the discharge.`,
+      ...num(Q, [C * A2 * Math.sqrt(2 * 9.81 * hm / 1000 * sm / (1 - r)) * 1000, C * A2 * Math.sqrt(2 * 9.81 * dh) * 1000, Q / C * 1.05], 1, "L/s"),
+      solution: `Δh = h(s_m − 1) = ${f(hm / 1000, 3)}(12.6) = ${f(dh, 3)} m of water. Q = CA₂√[2gΔh/(1 − (D₂/D₁)⁴)] = ${f(Q, 1)} L/s` };
+  }, "hard");
+  add("pumpsys", HGE, HY, "Pumps – System Head", "Hyd 3.6", () => {
+    const D = rnd(0.15, 0.4, 0.05), Q = Math.round(rnd(1, 2.8, 0.1) * Math.PI * D * D / 4 * 1000) / 1000, z = rnd(10, 60), L = rnd(200, 1500, 50), fr = rnd(0.018, 0.03, 0.002), eta = rnd(0.65, 0.85, 0.05);
+    const V = Q / (Math.PI * D * D / 4), hf = fr * L * V * V / (2 * 9.81 * D), H = z + hf, P = 9.81 * Q * H / eta;
+    return { q: `A pump lifts ${f(Q * 1000, 0)} L/s through a ${f(D * 1000, 0)} mm pipe, ${L} m long (f = ${f(fr, 3)}), against a static lift of ${z} m. Efficiency is ${f(eta * 100, 0)}%. Find the power input (ignore minor losses).`,
+      ...num(P, [9.81 * Q * z / eta, 9.81 * Q * H, 9.81 * Q * (z + hf / 2) / eta], 2, "kW"),
+      solution: `V = ${f(V, 3)} m/s. h_f = fLV²/(2gD) = ${f(hf, 3)} m. TDH = ${z} + ${f(hf, 3)} = ${f(H, 3)} m. P = γQH/η = ${f(P)} kW` };
+  }, "hard");
+  add("parpipes", HGE, HY, "Pipe Flow – Pipes in Parallel", "Hyd 3.5", () => {
+    const Qt = rnd(50, 400, 10), D1 = rnd(150, 400, 50), D2 = rnd(150, 400, 50), L1 = rnd(300, 1500, 100), L2 = rnd(300, 1500, 100);
+    const k = Math.sqrt((D1 / D2) ** 5 * L2 / L1), Q1 = Qt * k / (1 + k);
+    return { q: `${Qt} L/s splits between two parallel pipes with the same f: pipe 1 is ${D1} mm × ${L1} m, pipe 2 is ${D2} mm × ${L2} m. Find the flow in pipe 1.`,
+      ...num(Q1, [Qt - Q1, Qt * D1 / (D1 + D2), Qt * (D1 / D2) ** 2 / (1 + (D1 / D2) ** 2)], 1, "L/s"),
+      solution: `Equal head loss: Q ∝ √(D⁵/L). Q₁/Q₂ = √[(D₁/D₂)⁵(L₂/L₁)] = ${f(k, 4)}. Q₁ = ${Qt}(${f(k, 4)})/(1 + ${f(k, 4)}) = ${f(Q1, 1)} L/s` };
+  }, "hard");
+  add("resflow", HGE, HY, "Pipe Flow – Reservoirs", "Hyd 3.5", () => {
+    const H = rnd(10, 80), L = rnd(300, 3000, 100), D = rnd(0.15, 0.6, 0.05), fr = rnd(0.015, 0.03, 0.001), Q = Math.sqrt(H * D ** 5 / (0.0826 * fr * L));
+    return { q: `Two reservoirs ${H} m apart in elevation are joined by ${L} m of ${f(D * 1000, 0)} mm pipe (f = ${f(fr, 3)}). Neglecting minor losses, find Q.`,
+      ...num(Q * 1000, [Math.sqrt(H * D ** 4 / (0.0826 * fr * L)) * 1000 * 2, Q * 1000 * Math.SQRT2, Q * 1000 / 1.5], 1, "L/s"),
+      solution: `H = 0.0826fLQ²/D⁵ → Q = √[HD⁵/(0.0826fL)] = √[${H}(${f(D, 2)})⁵/(0.0826 × ${f(fr, 3)} × ${L})] = ${f(Q * 1000, 1)} L/s` };
+  }, "hard");
+  add("jumploss", HGE, HY, "Open Channels – Hydraulic Jump", "Hyd 1.8", () => {
+    const y1 = rnd(0.2, 0.8, 0.05), Fr = rnd(2.5, 7, 0.1), V1 = Fr * Math.sqrt(9.81 * y1), y2 = y1 / 2 * (Math.sqrt(1 + 8 * Fr * Fr) - 1), dE = (y2 - y1) ** 3 / (4 * y1 * y2);
+    return pickOne([true, false])
+      ? { q: `Water flows ${f(y1, 2)} m deep at ${f(V1, 2)} m/s in a wide rectangular channel and forms a hydraulic jump. Find the depth after the jump.`, ...num(y2, [y1 * Fr, y1 / 2 * (Math.sqrt(1 + 8 * Fr) - 1), y2 * 1.25], 3, "m"), solution: `Fr₁ = V/√(gy) = ${f(Fr, 2)}. y₂ = (y₁/2)[√(1 + 8Fr₁²) − 1] = ${f(y2, 3)} m` }
+      : { q: `Water flows ${f(y1, 2)} m deep at ${f(V1, 2)} m/s in a wide rectangular channel and forms a hydraulic jump. Find the head lost in the jump.`, ...num(dE, [(y2 - y1) ** 3 / (y1 * y2), y2 - y1, (y2 - y1) ** 2 / (4 * y1)], 3, "m"), solution: `y₂ = ${f(y2, 3)} m. ΔE = (y₂ − y₁)³/(4y₁y₂) = ${f(dE, 3)} m` };
+  }, "hard");
+  add("draintank", HGE, HY, "Orifices – Unsteady Flow", "Hyd 3.3", () => {
+    const D = rnd(1, 6, 0.5), d = rnd(50, 150, 10), h1 = rnd(3, 8, 0.5), h2 = rnd(0, h1 - 1, 0.5), Cd = 0.6, At = Math.PI * D * D / 4, a = Math.PI * (d / 1000) ** 2 / 4;
+    const t = 2 * At * (Math.sqrt(h1) - Math.sqrt(h2)) / (Cd * a * Math.sqrt(2 * 9.81));
+    return { q: `A ${f(D, 1)} m diameter vertical tank drains through a ${d} mm orifice (Cd = 0.6) at its bottom. How long does the level take to fall from ${f(h1, 1)} m to ${f(h2, 1)} m?`,
+      ...num(t / 60, [At * (h1 - h2) / (Cd * a * Math.sqrt(2 * 9.81 * h1)) / 60, t / 60 / 2, 2 * At * Math.sqrt(h1 - h2) / (Cd * a * Math.sqrt(2 * 9.81)) / 60 + 0.1], 2, "min"),
+      solution: `t = 2A_t(√h₁ − √h₂)/(Cd a√(2g)) = 2(${f(At, 3)})(${f(Math.sqrt(h1), 3)} − ${f(Math.sqrt(h2), 3)})/(0.6 × ${f(a, 5)} × 4.429) = ${f(t, 0)} s = ${f(t / 60)} min` };
+  }, "hard");
+  add("incgate", HGE, HY, "Fluid Statics – Plane Surfaces", "Hyd 1.2", () => {
+    const b = rnd(1, 3, 0.5), L = rnd(1.5, 4, 0.5), th = pickOne([30, 45, 60]), top = rnd(0.5, 3, 0.5), s = Math.sin(rad(th));
+    const ybar = top / s + L / 2, hbar = ybar * s, A = b * L, F = 9.81 * hbar * A, yp = ybar + (b * L ** 3 / 12) / (ybar * A);
+    return { q: `A rectangular gate ${b} m wide and ${L} m long lies in a plane inclined ${th}° to the horizontal. Its top edge is ${top} m below the water surface. Find the force and the distance of the center of pressure from the surface, measured along the incline.`,
+      ...(() => { const ans = `${f(F)} kN at ${f(yp, 3)} m`; return text(ans, [`${f(F)} kN at ${f(ybar, 3)} m`, `${f(9.81 * (top + L / 2) * A)} kN at ${f(yp, 3)} m`, `${f(F / s)} kN at ${f(yp * s, 3)} m`]); })(),
+      solution: `Along the incline, ȳ = ${top}/sin ${th}° + ${L}/2 = ${f(ybar, 3)} m; h̄ = ȳ sin θ = ${f(hbar, 3)} m. F = γh̄A = ${f(F)} kN. y_p = ȳ + I/(ȳA) = ${f(yp, 3)} m` };
+  }, "hard");
+  add("quarter", HGE, HY, "Fluid Statics – Curved Surfaces", "Hyd 1.2", () => {
+    const R = rnd(1, 4, 0.5), w = rnd(1, 5, 0.5), FH = 9.81 * R / 2 * R * w, FV = 9.81 * Math.PI * R * R / 4 * w, F = Math.hypot(FH, FV);
+    return { q: `A quarter-circle gate of radius ${R} m and width ${w} m holds water level with its top. Find the resultant hydrostatic force.`,
+      ...num(F, [FH + FV, FV, FH], 2, "kN"), solution: `F_H = γ(R/2)(Rw) = ${f(FH)} kN. F_V = γ(πR²/4)w = ${f(FV)} kN. F = √(F_H² + F_V²) = ${f(F)} kN at ${f(deg(Math.atan(FV / FH)))}° to the horizontal` };
+  }, "medium");
+  add("rotate", HGE, HY, "Relative Equilibrium – Rotation", "Hyd 1.2", () => {
+    const r = rnd(0.3, 1, 0.05), H = rnd(1, 2.5, 0.1), h0 = rnd(0.4, H - 0.3, 0.05), wmax = Math.sqrt(4 * 9.81 * (H - h0)) / r, N = wmax * 60 / (2 * Math.PI);
+    return { q: `An open cylinder ${f(2 * r, 2)} m in diameter and ${f(H, 1)} m high holds water ${f(h0, 2)} m deep. At what speed (rpm) about its axis will water just reach the rim?`,
+      ...num(N, [Math.sqrt(2 * 9.81 * (H - h0)) / r * 60 / (2 * Math.PI), N * 2, wmax], 1, "rpm"),
+      solution: `Rise at the wall = half the paraboloid height: ω²r²/(2g) = 2(H − h₀) = ${f(2 * (H - h0), 3)} m → ω = ${f(wmax, 3)} rad/s = ${f(N, 1)} rpm` };
+  }, "hard");
+  add("gm", HGE, HY, "Buoyancy – Stability", "Hyd 1.2", () => {
+    const B = rnd(4, 12), L = rnd(10, 40), D = rnd(1, 3, 0.25), KG = rnd(1, 4, 0.25), BM = B * B / (12 * D), GM = D / 2 + BM - KG;
+    return { q: `A box barge ${B} m wide and ${L} m long floats at ${f(D, 2)} m draft. Its center of gravity is ${f(KG, 2)} m above the keel. Find the metacentric height.`,
+      ...num(GM, [BM - KG, D + BM - KG, D / 2 + B * B / (12 * L) - KG], 3, "m"), solution: `BM = I/V = (LB³/12)/(LBD) = B²/(12D) = ${f(BM, 3)} m. KB = D/2 = ${f(D / 2, 3)}. GM = KB + BM − KG = ${f(GM, 3)} m (${GM > 0 ? "stable" : "unstable"})` };
+  }, "hard");
+  add("well", HGE, HY, "Groundwater – Unconfined Aquifer", "Hyd 2.3", () => {
+    const k = rnd(10, 80, 5), h1 = rnd(10, 25), h2 = h1 + rnd(1, 8), r1 = rnd(0.15, 0.5, 0.05), r2 = rnd(30, 300, 10), Q = Math.PI * k * (h2 * h2 - h1 * h1) / Math.log(r2 / r1);
+    return { q: `A ${f(2 * r1, 2)} m diameter well fully penetrates an unconfined aquifer (k = ${k} m/day). Water depth is ${h1} m at the well and ${h2} m at ${r2} m away. Find Q.`,
+      ...num(Q, [Math.PI * k * (h2 - h1) ** 2 / Math.log(r2 / r1), 2 * Math.PI * k * (h2 - h1) * h1 / Math.log(r2 / r1) * 1.1, Math.PI * k * (h2 * h2 - h1 * h1) / Math.log10(r2 / r1)], 1, "m³/day"),
+      solution: `Q = πk(h₂² − h₁²)/ln(r₂/r₁) = π(${k})(${h2 * h2} − ${h1 * h1})/ln(${r2}/${f(r1, 2)}) = ${f(Q, 1)} m³/day` };
+  }, "medium");
+  add("weircont", HGE, HY, "Weirs", "Hyd 3.3", () => {
+    const L = rnd(1, 5, 0.25), H = rnd(0.15, 0.6, 0.05), n = pickOne([0, 1, 2]), Le = L - 0.1 * n * H, Q = 1.84 * Le * H ** 1.5;
+    return { q: `A sharp-crested rectangular weir ${L} m long with ${n} end contraction${n === 1 ? "" : "s"} runs under a ${f(H, 2)} m head. Find Q (Francis).`,
+      ...num(Q, [1.84 * L * H ** 1.5 === Q ? Q * 1.1 : 1.84 * L * H ** 1.5, 1.84 * Le * H ** 2.5, 1.84 * Le * H], 4, "m³/s"),
+      solution: `L' = L − 0.1nH = ${L} − 0.1(${n})(${f(H, 2)}) = ${f(Le, 3)} m. Q = 1.84L'H^1.5 = ${f(Q, 4)} m³/s` };
+  }, "medium");
+  add("hammer", HGE, HY, "Water Hammer", "Hyd 3.5", () => {
+    const L = rnd(300, 3000, 100), V = rnd(1, 3, 0.1), c = rnd(900, 1400, 50), tc = rnd(0.5, 6, 0.5), Tc = 2 * L / c, dp = tc <= Tc ? 1000 * c * V / 1000 : 1000 * c * V / 1000 * Tc / tc;
+    return { q: `Water at ${f(V, 1)} m/s flows in a ${L} m pipe (wave speed ${c} m/s). A valve closes in ${tc} s. Find the pressure rise.`,
+      ...num(dp, [1000 * c * V / 1000 === dp ? dp / 2 : 1000 * c * V / 1000, 2 * L * 1000 * V / tc / 1000 * 2, dp * 9.81 / 10], 1, "kPa"),
+      solution: `Critical time 2L/c = ${f(Tc, 3)} s. ${tc <= Tc ? `Closure is rapid: Δp = ρcV = ${f(dp, 1)} kPa` : `Slow closure: Δp ≈ ρcV(2L/c)/t_c = 2ρLV/t_c = ${f(dp, 1)} kPa`}` };
+  }, "medium");
+  add("cvtime", HGE, GT, "Consolidation – Time Rate", "Geo 8.5.2", () => {
+    const H = rnd(2, 12, 0.5), drain = pickOne([1, 2]), cv = rnd(0.5, 6, 0.5), [U, Tv] = pickOne([[50, 0.197], [60, 0.287], [70, 0.403], [90, 0.848]]), Hd = H / drain, t = Tv * Hd * Hd / cv;
+    return { q: `A ${H} m clay layer drains ${drain === 2 ? "at top and bottom" : "at the top only"}; cv = ${cv} m²/yr. How long until ${U}% consolidation (Tv = ${Tv})?`,
+      ...num(t, [Tv * H * H / cv === t ? t / 4 : Tv * H * H / cv, Tv * Hd / cv, t * U / 50 + 0.01], 2, "yr"), solution: `H_dr = ${f(Hd, 2)} m. t = TvH_dr²/cv = ${Tv}(${f(Hd, 2)})²/${cv} = ${f(t)} yr` };
+  }, "medium");
+  add("sqfoot", HGE, GT, "Bearing Capacity – Terzaghi", "Geo 8.4.2", () => {
+    const [phi, Nc, Nq, Ng] = pickOne([[25, 25.13, 12.72, 8.34], [30, 37.16, 22.46, 19.13], [35, 57.75, 41.44, 45.41]]), B = rnd(1.5, 3, 0.25), Df = rnd(1, 2.5, 0.25), g = rnd(17, 19, 0.5), c = pickOne([0, 10, 15, 25]), FS = 3;
+    const qu = 1.3 * c * Nc + g * Df * Nq + 0.4 * g * B * Ng, P = qu / FS * B * B;
+    return { q: `A ${B} m square footing is ${Df} m deep in soil with c = ${c} kPa, φ = ${phi}°, γ = ${g} kN/m³ (Nc = ${Nc}, Nq = ${Nq}, Nγ = ${Ng}). With FS = 3 on q_ult, find the allowable column load.`,
+      ...num(P, [qu * B * B, (c * Nc + g * Df * Nq + 0.5 * g * B * Ng) / FS * B * B, qu / FS * B], 0, "kN"),
+      solution: `q_u = 1.3cNc + γDfNq + 0.4γBNγ = ${f(1.3 * c * Nc)} + ${f(g * Df * Nq)} + ${f(0.4 * g * B * Ng)} = ${f(qu, 1)} kPa. q_a = ${f(qu / FS, 1)} kPa. P = q_a·B² = ${f(P, 0)} kN` };
+  }, "hard");
+  add("activewt", HGE, GT, "Lateral Earth Pressure", "Geo 8.7", () => {
+    const H = rnd(4, 9, 0.5), dw = rnd(1, H - 1, 0.5), phi = rnd(28, 36, 2), g = rnd(16, 18, 0.5), gs = rnd(19, 21, 0.5), q = pickOne([0, 10, 20]), Ka = (1 - Math.sin(rad(phi))) / (1 + Math.sin(rad(phi)));
+    const hw = H - dw, gp = gs - 9.81, P1 = Ka * q * H, P2 = 0.5 * Ka * g * dw * dw, P3 = Ka * g * dw * hw, P4 = 0.5 * Ka * gp * hw * hw, Pw = 0.5 * 9.81 * hw * hw, Pt = P1 + P2 + P3 + P4 + Pw;
+    return { q: `A ${H} m smooth wall retains sand (φ = ${phi}°, γ = ${g} above the water table, γ_sat = ${gs} kN/m³ below)${q ? ` with a ${q} kPa surcharge` : ""}. The water table is ${dw} m below the top. Find the total active thrust including water, per meter.`,
+      ...num(Pt, [Pt - Pw, 0.5 * Ka * gs * H * H + Ka * q * H, P1 + P2 + P3 + 0.5 * Ka * gs * hw * hw], 1, "kN/m"),
+      solution: `Ka = ${f(Ka, 4)}. Surcharge ${f(P1)}; dry zone ${f(P2)}; dry soil weight on wet zone ${f(P3)}; submerged soil ${f(P4)}; water ½γw h_w² = ${f(Pw)}. Total = ${f(Pt, 1)} kN/m` };
+  }, "hard");
+  add("slopec", HGE, GT, "Slope Stability", "Geo 8.8", () => {
+    const c = rnd(5, 25), phi = rnd(20, 35), beta = rnd(15, 35), g = rnd(17, 20, 0.5), z = rnd(2, 8, 0.5), b = rad(beta);
+    const FS = c / (g * z * Math.cos(b) ** 2 * Math.tan(b)) + Math.tan(rad(phi)) / Math.tan(b);
+    return { q: `An infinite slope inclined ${beta}° has c = ${c} kPa, φ = ${phi}°, γ = ${g} kN/m³, no seepage. Find the factor of safety for a slip plane ${z} m deep.`,
+      ...num(FS, [Math.tan(rad(phi)) / Math.tan(b), c / (g * z * Math.sin(b) * Math.cos(b)), FS + 0.35], 3),
+      solution: `FS = c/(γz cos²β tan β) + tan φ/tan β = ${f(c / (g * z * Math.cos(b) ** 2 * Math.tan(b)), 3)} + ${f(Math.tan(rad(phi)) / Math.tan(b), 3)} = ${f(FS, 3)}` };
+  }, "medium");
+  add("phase2", HGE, GT, "Soil Properties – Phase Relations", "Geo 8.1", () => {
+    const G = rnd(2.6, 2.75, 0.01), w = rnd(10, 30) / 100, g = rnd(17, 21, 0.1), gd = g / (1 + w), e = G * 9.81 / gd - 1, S = w * G / e;
+    return pickOne([true, false])
+      ? { q: `A soil has moist unit weight ${f(g, 1)} kN/m³, water content ${f(w * 100, 0)}% and Gs = ${f(G)}. Find the void ratio.`, ...num(e, [G * 9.81 / g - 1, e / (1 + e), w * G], 3), solution: `γd = γ/(1 + w) = ${f(gd, 3)} kN/m³. e = Gsγw/γd − 1 = ${f(e, 3)}` }
+      : { q: `A soil has moist unit weight ${f(g, 1)} kN/m³, water content ${f(w * 100, 0)}% and Gs = ${f(G)}. Find the degree of saturation.`, ...num(Math.min(S, 1) * 100, [w * G * 100, S / (1 + S) * 100 + 3, (G * 9.81 / g - 1) * 100], 1, "%"), solution: `e = Gsγw(1 + w)/γ − 1 = ${f(e, 3)}. S = wGs/e = ${f(S * 100, 1)}%` };
+  }, "hard");
+  add("compact", HGE, GT, "Compaction", "Geo 8.6.1", () => {
+    const g = rnd(17, 21, 0.1), w = rnd(8, 20) / 100, gmax = rnd(17, 20, 0.1), gd = g / (1 + w), RC = gd / gmax * 100;
+    return { q: `A field density test gives moist unit weight ${f(g, 1)} kN/m³ at ${f(w * 100, 0)}% moisture. Proctor maximum dry unit weight is ${f(gmax, 1)} kN/m³. Find the relative compaction.`,
+      ...num(RC, [g / gmax * 100, gmax / gd * 100, RC * (1 + w) - 2], 1, "%"), solution: `γd = ${f(g, 1)}/(1 + ${w}) = ${f(gd, 3)} kN/m³. RC = γd/γd,max = ${f(RC, 1)}%` };
+  }, "medium");
+  add("boussoff", HGE, GT, "Stress Distribution", "Geo 8.5", () => {
+    const Q = rnd(100, 2000, 50), z = rnd(1, 8, 0.5), r = rnd(0.5, 6, 0.5), s = 3 * Q / (2 * Math.PI * z * z) * Math.pow(1 / (1 + (r / z) ** 2), 2.5);
+    return { q: `A ${Q} kN point load acts at the surface. Using Boussinesq, find the vertical stress ${z} m deep and ${r} m horizontally from the load.`,
+      ...num(s, [3 * Q / (2 * Math.PI * z * z), Q / (Math.PI * z * z) * Math.pow(1 / (1 + 2 * (r / z) ** 2), 1.5), s * 2], 3, "kPa"),
+      solution: `σz = [3Q/(2πz²)][1/(1 + (r/z)²)]^(5/2) = ${f(3 * Q / (2 * Math.PI * z * z), 3)} × ${f(Math.pow(1 / (1 + (r / z) ** 2), 2.5), 4)} = ${f(s, 3)} kPa` };
+  }, "medium");
+  add("pilegroup", HGE, GT, "Pile Foundations", "Geo 8.4.2", () => {
+    const m = rnd(2, 4), n = rnd(2, 5), D = pickOne([0.3, 0.35, 0.4, 0.45]), s = rnd(2.5, 4, 0.5) * D, th = deg(Math.atan(D / s)), E = 1 - th * ((n - 1) * m + (m - 1) * n) / (90 * m * n), Qs = rnd(300, 900, 50);
+    return { q: `A ${m} × ${n} group of ${f(D * 1000, 0)} mm piles is spaced ${f(s, 3)} m center to center. Each pile alone carries ${Qs} kN. Using Converse-Labarre, find the group capacity.`,
+      ...num(E * m * n * Qs, [m * n * Qs, E * Qs, (1 - th * (m + n) / (90 * m * n)) * m * n * Qs], 0, "kN"),
+      solution: `θ = tan⁻¹(D/s) = ${f(th, 3)}°. E = 1 − θ[(n − 1)m + (m − 1)n]/(90mn) = ${f(E, 4)}. Q_g = E × ${m * n} × ${Qs} = ${f(E * m * n * Qs, 0)} kN` };
+  }, "hard");
+  add("damOT", HGE, HY, "Dams – Gravity Dam", "Hyd 3.2", () => {
+    const Hd = rnd(6, 15), T = rnd(1, 3, 0.5), B = rnd(Hd * 0.6, Hd * 0.9, 0.5), H = rnd(Hd - 3, Hd - 1), gc = 23.5;
+    const W1 = gc * T * Hd, W2 = gc * (B - T) * Hd / 2, x1 = T / 2, x2 = T + (B - T) / 3, P = 9.81 * H * H / 2, U = 9.81 * H * B / 2;
+    const MR = W1 * (B - x1) + W2 * (B - x2), MO = P * H / 3 + U * 2 * B / 3, FS = MR / MO;
+    return { q: `A concrete gravity dam (γc = 23.5 kN/m³) is ${Hd} m high, ${T} m wide at the crest and ${B} m at the base, with a vertical upstream face. Water is ${H} m deep; uplift varies from full head at the heel to zero at the toe. Find the factor of safety against overturning about the toe.`,
+      ...num(FS, [MR / (P * H / 3), (W1 * x1 + W2 * x2) / MO, FS * 1.3], 2),
+      solution: `Weights: ${f(W1, 1)} kN at ${f(B - x1, 3)} m and ${f(W2, 1)} kN at ${f(B - x2, 3)} m from the toe → M_R = ${f(MR, 1)}. Water P = ${f(P, 1)} kN at ${f(H / 3, 3)} m; uplift U = ${f(U, 1)} kN at ${f(2 * B / 3, 3)} m → M_O = ${f(MO, 1)}. FS = ${f(FS)}` };
+  }, "hard");
+  // ---------------- MSTE batch 2 ----------------
+  add("deferred", "MSTE", "Engineering Economy", "Engineering Economy – Deferred Annuity", "Math 7.2", () => {
+    const A = rnd(5000, 50000, 1000), i = rnd(5, 12) / 100, n = rnd(4, 12), k = rnd(2, 6), P = A * PA(i, n) * Math.pow(1 + i, -(k - 1));
+    return { q: `${n} annual payments of ₱${f(A, 0)} start at the end of year ${k}. At ${f(i * 100, 0)}%, find their present worth today.`,
+      ...num(P, [A * PA(i, n), A * PA(i, n) * Math.pow(1 + i, -k), A * n * Math.pow(1 + i, -(k - 1))], 2),
+      solution: `Value one period before the first payment (end of year ${k - 1}): A(P/A,i,${n}) = ${f(A * PA(i, n))}. Bring back ${k - 1} years: × (1 + i)^−${k - 1} = ₱${f(P)}`, unitPrefix: "₱" };
+  }, "hard");
+  add("bond", "MSTE", "Engineering Economy", "Engineering Economy – Bonds", "Math 7.2", () => {
+    const F = pickOne([1000, 5000, 10000, 100000]), r = rnd(4, 12) / 100, i = rnd(4, 14) / 100, n = rnd(5, 20), P = F * r * PA(i, n) + F * Math.pow(1 + i, -n);
+    return { q: `A ₱${f(F, 0)} bond pays ${f(r * 100, 0)}% annual interest and matures in ${n} years. What price gives the buyer a yield of ${f(i * 100, 0)}%?`,
+      ...num(P, [F, F * r * PA(i, n), F * r * n + F * Math.pow(1 + i, -n)], 2),
+      solution: `P = Fr(P/A,i,n) + F(P/F,i,n) = ${f(F * r, 0)}(${f(PA(i, n), 4)}) + ${f(F, 0)}(${f(Math.pow(1 + i, -n), 4)}) = ₱${f(P)}`, unitPrefix: "₱" };
+  }, "hard");
+  add("capcost", "MSTE", "Engineering Economy", "Engineering Economy – Capitalized Cost", "Math 7.3", () => {
+    const C = rnd(500000, 5000000, 100000), M = rnd(10000, 200000, 5000), R = rnd(100000, 1000000, 50000), n = rnd(5, 25, 5), i = rnd(5, 12) / 100;
+    const CC = C + M / i + R / (Math.pow(1 + i, n) - 1);
+    return { q: `A structure costs ₱${f(C, 0)}, needs ₱${f(M, 0)} a year for maintenance, and ₱${f(R, 0)} for major repairs every ${n} years, forever. At ${f(i * 100, 0)}%, find its capitalized cost.`,
+      ...num(CC, [C + M / i, C + (M + R / n) / i, C + M / i + R / i], 2),
+      solution: `CC = C + M/i + R/[(1 + i)ⁿ − 1] = ${f(C, 0)} + ${f(M / i)} + ${f(R / (Math.pow(1 + i, n) - 1))} = ₱${f(CC)}`, unitPrefix: "₱" };
+  }, "hard");
+  add("coordarea", "MSTE", "Surveying", "Surveying – Area by Coordinates", "Surv 3.2.2", () => {
+    const p = [[0, 0], [rnd(60, 150), rnd(-20, 20)], [rnd(80, 180), rnd(60, 150)], [rnd(-20, 40), rnd(60, 140)]];
+    let s2 = 0; for (let i = 0; i < 4; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % 4]; s2 += x1 * y2 - x2 * y1; }
+    const A = Math.abs(s2) / 2;
+    return { q: `Find the area of the lot with corners (${p.map((q) => q.join(", ")).join("), (")}) in meters.`,
+      ...num(A, [Math.abs(s2), A * 0.9, A + 250], 1, "m²"), solution: `Shoelace: 2A = |Σ(xᵢyᵢ₊₁ − xᵢ₊₁yᵢ)| = ${f(Math.abs(s2), 0)} → A = ${f(A, 1)} m²` };
+  }, "medium");
+  add("latdep", "MSTE", "Surveying", "Surveying – Traverse", "Surv 3.1", () => {
+    const L = rnd(50, 400, 0.5), bd = rnd(5, 85), ns = pickOne(["N", "S"]), ew = pickOne(["E", "W"]), lat = L * Math.cos(rad(bd)) * (ns === "N" ? 1 : -1), dep = L * Math.sin(rad(bd)) * (ew === "E" ? 1 : -1);
+    const ask = pickOne(["lat", "dep"]); const ans = ask === "lat" ? lat : dep, other = ask === "lat" ? dep : lat;
+    return { q: `A course is ${f(L, 1)} m long with bearing ${ns} ${bd}° ${ew}. Find its ${ask === "lat" ? "latitude" : "departure"}.`,
+      ...num(ans, [other, -ans, ask === "lat" ? L * Math.sin(rad(bd)) : L * Math.cos(rad(bd))], 2, "m"),
+      solution: `Latitude = L cos β = ${f(lat)} m (${ns === "N" ? "+" : "−"}), departure = L sin β = ${f(dep)} m (${ew === "E" ? "+" : "−"})` };
+  }, "easy");
+  add("compound", "MSTE", "Surveying", "Surveying – Compound Curves", "Surv 4.2.1.2", () => {
+    const R1 = rnd(150, 400, 10), R2 = rnd(100, 300, 10), I1 = rnd(10, 40), I2 = rnd(10, 40), t1 = R1 * Math.tan(rad(I1 / 2)), t2 = R2 * Math.tan(rad(I2 / 2)), L = R1 * rad(I1) + R2 * rad(I2);
+    return pickOne([true, false])
+      ? { q: `A compound curve has R₁ = ${R1} m (I₁ = ${I1}°) and R₂ = ${R2} m (I₂ = ${I2}°). Find the common tangent length.`, ...num(t1 + t2, [R1 * Math.tan(rad(I1)) + R2 * Math.tan(rad(I2)), t1 * 2, (R1 + R2) * Math.tan(rad((I1 + I2) / 2))], 2, "m"), solution: `t₁ = R₁ tan(I₁/2) = ${f(t1)}, t₂ = R₂ tan(I₂/2) = ${f(t2)}. Common tangent = ${f(t1 + t2)} m` }
+      : { q: `A compound curve has R₁ = ${R1} m (I₁ = ${I1}°) and R₂ = ${R2} m (I₂ = ${I2}°). Find its total length.`, ...num(L, [(R1 + R2) / 2 * rad(I1 + I2), 2 * (t1 + t2), L * 1.1], 2, "m"), solution: `L = πR₁I₁/180 + πR₂I₂/180 = ${f(R1 * rad(I1))} + ${f(R2 * rad(I2))} = ${f(L)} m` };
+  }, "medium");
+  add("hdcurve", "MSTE", "Surveying", "Surveying – Curvature & Refraction", "Surv 2.2", () => {
+    const K = rnd(0.5, 8, 0.5), h = 0.0675 * K * K;
+    return { q: `Find the combined curvature and refraction correction for a sight of ${f(K, 1)} km.`, ...num(h, [0.0785 * K * K, 0.0112 * K * K, 0.0675 * K], 4, "m"), solution: `h_cr = 0.0675K² = 0.0675(${f(K, 1)})² = ${f(h, 4)} m (curvature alone 0.0785K²)` };
+  }, "easy");
+  add("runway", "MSTE", "Transportation", "Transportation – Airport Runway", "PSAD 9.2", () => {
+    const L0 = rnd(1200, 2400, 100), el = rnd(0, 900, 50), Tr = rnd(25, 35), L1 = L0 * (1 + 0.07 * el / 300), Ts = 15 - 0.0065 * el, L2 = L1 * (1 + (Tr - Ts) / 100);
+    return { q: `Basic runway length is ${L0} m. The airport is at ${el} m elevation with a reference temperature of ${Tr}°C. Apply ICAO elevation and temperature corrections.`,
+      ...num(L2, [L1, L0 * (1 + 0.07 * el / 300 + (Tr - 15) / 100), L1 * (1 + (Tr - 15) / 100)], 1, "m"),
+      solution: `Elevation: ${L0}(1 + 0.07 × ${el}/300) = ${f(L1, 1)} m. Standard temp = 15 − 0.0065(${el}) = ${f(Ts, 2)}°C. Temperature: × (1 + ${f(Tr - Ts, 2)}/100) = ${f(L2, 1)} m` };
+  }, "hard");
+  add("signal", "MSTE", "Transportation", "Transportation – Signal Timing", "PSAD 9.1.4", () => {
+    const Lt = rnd(8, 16), Y = rnd(0.4, 0.8, 0.05), C = (1.5 * Lt + 5) / (1 - Y);
+    return { q: `By Webster's method, find the optimum cycle length for lost time ${Lt} s per cycle and Σ(critical flow ratios) = ${f(Y, 2)}.`, ...num(C, [(Lt + 5) / (1 - Y), (1.5 * Lt + 5) / Y, 1.5 * Lt / (1 - Y)], 1, "s"), solution: `C₀ = (1.5L + 5)/(1 − Y) = (${f(1.5 * Lt, 1)} + 5)/${f(1 - Y, 2)} = ${f(C, 1)} s` };
+  }, "easy");
+  add("accrate", "MSTE", "Transportation", "Transportation – Accident Rates", "PSAD 9.1.4", () => {
+    const A = rnd(10, 200), AADT = rnd(2000, 40000, 500), L = rnd(2, 30), yr = rnd(1, 3), R = A * 1e8 / (AADT * 365 * L * yr);
+    return { q: `A ${L} km highway with AADT ${AADT.toLocaleString()} had ${A} accidents in ${yr} year${yr > 1 ? "s" : ""}. Find the accident rate per 100 million vehicle-km.`,
+      ...num(R, [A * 1e6 / (AADT * 365 * L * yr), R * yr === R ? R * 2 : R * yr, A * 1e8 / (AADT * 365 * yr)], 2), solution: `R = A × 10⁸/(AADT × 365 × L × years) = ${A} × 10⁸/(${AADT} × 365 × ${L} × ${yr}) = ${f(R)}` };
+  }, "easy");
+  add("pertprob", "MSTE", "Construction Mgmt", "Construction – PERT/CPM", "PSAD 10.4", () => {
+    const Te = rnd(20, 60), v = rnd(2, 16), T = Te + rnd(-3, 6), z = (T - Te) / Math.sqrt(v);
+    const Phi = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x >= 0 ? 1 - p : p; };
+    const P = Phi(z) * 100;
+    return { q: `The critical path's expected time is ${Te} days with variance ${v} days². What is the probability of finishing within ${T} days?`,
+      ...num(P, [Phi((T - Te) / v) * 100, Phi(-z) * 100, Phi(z) * 50 + 25], 2, "%"), solution: `z = (T − Te)/σ = (${T} − ${Te})/√${v} = ${f(z, 3)}. P = Φ(z) = ${f(P)}%` };
+  }, "hard");
+  add("dozer", "MSTE", "Construction Mgmt", "Construction – Equipment", "PSAD 10.7", () => {
+    const cap = rnd(1, 5, 0.5), cyc = rnd(20, 60, 5), fill = rnd(0.7, 0.95, 0.05), eff = pickOne([45, 50, 55]), swell = pickOne([0.15, 0.2, 0.25, 0.3]), Ql = 3600 / cyc * cap * fill * eff / 60, Qb = Ql / (1 + swell);
+    return { q: `A loader has a ${f(cap, 1)} m³ bucket, a ${cyc} s cycle, fill factor ${f(fill)} and works ${eff} min per hour. The soil swells ${f(swell * 100, 0)}%. Find its output in bank m³ per hour.`,
+      ...num(Qb, [Ql, Ql * (1 + swell), 3600 / cyc * cap * fill / (1 + swell)], 1, "m³/h"),
+      solution: `Loose output = (3600/${cyc})(${cap})(${f(fill)})(${eff}/60) = ${f(Ql, 1)} LCM/h. Bank = ${f(Ql, 1)}/(1 + ${swell}) = ${f(Qb, 1)} BCM/h` };
+  }, "medium");
+  add("rebar", "MSTE", "Construction Mgmt", "Construction – Estimates", "PSAD 10.5", () => {
+    const d = pickOne([10, 12, 16, 20, 25, 28]), n = rnd(10, 200, 5), L = rnd(3, 12, 0.5), w = d * d / 162, W = w * n * L;
+    return { q: `Estimate the weight of ${n} pieces of ${d} mm bars, each ${f(L, 1)} m long.`, ...num(W, [d * d / 100 * n * L, w * n, Math.PI * d * d / 4 * 7.85e-3 * n * L * 1.1], 1, "kg"),
+      solution: `Unit weight ≈ d²/162 = ${f(w, 3)} kg/m. W = ${f(w, 3)} × ${n} × ${f(L, 1)} = ${f(W, 1)} kg` };
+  }, "easy");
+  add("lawsines", "MSTE", "Mathematics", "Trigonometry – Solution of Triangles", "Math 2.3", () => {
+    const A = rnd(25, 70), B = rnd(25, 150 - A), a = rnd(5, 50), b = a * Math.sin(rad(B)) / Math.sin(rad(A)), C = 180 - A - B, area = 0.5 * a * b * Math.sin(rad(C));
+    return { q: `In triangle ABC, A = ${A}°, B = ${B}° and a = ${a} cm. Find the area.`, ...num(area, [0.5 * a * b, 0.5 * a * b * Math.sin(rad(A)), area * 2], 2, "cm²"),
+      solution: `b = a sin B/sin A = ${f(b, 3)} cm. C = ${C}°. Area = ½ab sin C = ${f(area)} cm²` };
+  }, "medium");
+  add("relrate", "MSTE", "Mathematics", "Differential Calculus – Related Rates", "Math 4.1.3", () => {
+    const L = rnd(5, 15), x = rnd(1, L - 1), v = rnd(0.2, 2, 0.1), y = Math.sqrt(L * L - x * x), dy = x * v / y;
+    return { q: `A ${L} m ladder leans on a wall. Its foot slides away at ${f(v, 1)} m/s. How fast does the top slide down when the foot is ${x} m from the wall?`,
+      ...num(dy, [y * v / x, v, x * v / L], 3, "m/s"), solution: `y = √(${L}² − ${x}²) = ${f(y, 3)} m. dy/dt = −(x/y)(dx/dt) = −(${x}/${f(y, 3)})(${f(v, 1)}) → ${f(dy, 3)} m/s downward` };
+  }, "medium");
+  add("volrev", "MSTE", "Mathematics", "Integral Calculus – Volumes", "Math 4.2.3", () => {
+    const k = rnd(1, 4), a = rnd(1, 5), V = Math.PI * k * k * a ** 3 / 3;
+    return { q: `The region under y = ${k === 1 ? "" : k}x from x = 0 to x = ${a} is revolved about the x-axis. Find the volume.`, ...num(V, [Math.PI * k * a * a / 2, V * 3, 2 * Math.PI * k * a ** 3 / 3], 3),
+      solution: `Disk method: V = π∫₀^${a} (${k}x)² dx = π(${k * k})(${a})³/3 = ${f(V, 3)} (a cone of radius ${k * a} and height ${a})` };
+  }, "medium");
+  add("geomprob", "MSTE", "Mathematics", "Probability", "Math 6.6", () => {
+    const r = rnd(2, 6), g = rnd(2, 6), b = rnd(1, 5), n = r + g + b, P = r / n * (r - 1) / (n - 1);
+    return { q: `A box has ${r} red, ${g} green and ${b} blue balls. Two are drawn without replacement. What is the probability both are red?`,
+      ...num(P, [(r / n) ** 2, r / n, r * (r - 1) / (n * n)], 4), solution: `P = (${r}/${n})(${r - 1}/${n - 1}) = ${f(P, 4)}` };
+  }, "medium");
+
   // Fix templates that return a peso amount: prefix the choices.
   function build(t) {
-    const g = t.make();
+    let g = null;
+    for (let tries = 0; !g && tries < 20; tries++) g = t.make();
     if (g.unitPrefix) { g.choices = g.choices.map((c) => g.unitPrefix + c); delete g.unitPrefix; }
     return g;
   }
@@ -383,7 +765,7 @@
     easy: "cmpd eff ap gp ptline ncr tempcorr sag stadia earth greenshields sms pert chb cement contin orifice critical rational gsat hoop thermal axial bolts",
     hard: "height box cool vcurve bearing rcbeam column consol",
   };
-  T.forEach((t) => { t.difficulty = LEVEL.easy.split(" ").includes(t.id) ? "easy" : LEVEL.hard.split(" ").includes(t.id) ? "hard" : "medium"; });
+  T.forEach((t) => { t.difficulty = t.level || (LEVEL.easy.split(" ").includes(t.id) ? "easy" : LEVEL.hard.split(" ").includes(t.id) ? "hard" : "medium"); });
   window.GENERATORS = T;
   window.makeGeneratedQuestion = (t, k) => ({ id: `gen-${t.id}-${k}`, subject: t.subject, area: t.area, topic: t.topic, syl: t.syl, srcType: SRC, difficulty: t.difficulty, generated: true, ...build(t) });
   if (window.QUESTIONS) {
