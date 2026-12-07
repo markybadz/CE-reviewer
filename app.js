@@ -76,7 +76,7 @@
     store.weekly[recKey(weekKey, track, diff)] || (diff === "medium" ? store.weekly[trackKey(weekKey, track)] : undefined);
   const trackDoneInWeek = (weekKey, track) => Object.keys(DIFFS).some((d) => getRec(weekKey, track, d));
   function shuffledPool(sub, rnd) {
-    const pool = QUESTIONS.filter((q) => q.subject === sub).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const pool = QUESTIONS.filter((q) => q.subject === sub && !q.generated).sort((a, b) => (a.id < b.id ? -1 : 1));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     return pool;
   }
@@ -134,9 +134,11 @@
   let setup = { subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all", difficulty: "any" };
   const SOURCE_FILTERS = {
     all: ["All questions", () => true],
-    recent: ["Recent past boards (2018–2019)", (q) => /201[89]/.test(q.source || "")],
+    recent: ["Recent past boards (2018–2025)", (q) => /20(1[89]|2\d)/.test(q.source || "")],
     boards: ["All past board questions", (q) => !!q.source],
     practice: ["Practice set only", (q) => !q.source],
+    syllabus: ["Board-style syllabus set", (q) => q.srcType === "Board-style practice"],
+    random: ["Random numbers (new every session)", (q) => !!q.generated],
   };
   let quiz = null;
   let timerId = null;
@@ -532,7 +534,7 @@
   }
 
   // ---------- nav ----------
-  const VIEWS = { home: renderHome, stats: renderStats, refs: renderRefs };
+  const VIEWS = { home: renderHome, stats: renderStats, refs: renderRefs, ...(window.EXTRA_VIEWS || {}) };
   document.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => {
     stopTimer();
     quiz = null;
