@@ -120,3 +120,35 @@ th { color: var(--muted); font-weight: 600; font-size: 14px; }
 .weekly { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
 .weekly-tag { font-size: 14px; }
+
+/* ---------- usability pass ---------- */
+[hidden] { display: none !important; }
+/* Form rows wrap on small screens instead of pushing the page sideways. */
+label.row { flex-wrap: wrap; }
+select { max-width: 100%; min-width: 0; flex: 1 1 180px; }
+input[type=number] { width: 6em; }
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+/* Comfortable tap targets (about 44 px). */
+.btn, .choice, select, input[type=number] { min-height: 44px; }
+.link { min-height: 40px; }
+nav .link[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, label:focus-within {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+.brand { background: none; border: 0; padding: 0; color: inherit; font-weight: 700; }
+.actions.tight { margin-top: 0; align-items: center; }
+.resume { border-color: var(--good); background: color-mix(in srgb, var(--good) 8%, var(--card)); }
+.only-wrong .review-item.is-ok { display: none; }
+#install { bottom: max(12px, env(safe-area-inset-bottom)); }
+body:has(#install) { padding-bottom: 120px; }
+.topbar { padding-top: max(12px, env(safe-area-inset-top)); }
+@media (max-width: 520px) {
+  /* Compact subject chips so Start is reachable without long scrolling. */
+  .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .subject { padding: 10px; }
+  .subject > div:nth-child(2) { display: none; }
+  .subject .code { font-size: 17px; }
+  .subject .count { font-size: 13px; }
+  .choice { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }

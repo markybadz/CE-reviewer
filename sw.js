@@ -1,5 +1,5 @@
 // Offline support: cache the app shell, serve cache-first, refresh in the background.
-const CACHE = "ce-reviewer-v6";
+const CACHE = "ce-reviewer-v7";
 const SHELL = [
   "./", "index.html", "styles.css", "app.js",
   "data/questions.js", "data/references.js", "manifest.webmanifest",
