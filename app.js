@@ -80,27 +80,49 @@
     let a = h >>> 0;
     return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
-  function weeklyQuestions(key) {
-    const rnd = seededRandom("ce-weekly-" + key);
+  // Tracks: "ALL" (5 per subject) or one subject (10 items). Saved under "<week>" or "<week>:<SUBJ>".
+  const WEEKLY_SUBJECT_ITEMS = 10;
+  let weeklyTrack = "ALL";
+  const trackKey = (weekKey, track) => (track === "ALL" ? weekKey : `${weekKey}:${track}`);
+  function shuffledPool(sub, rnd) {
+    const pool = QUESTIONS.filter((q) => q.subject === sub).sort((a, b) => (a.id < b.id ? -1 : 1));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return pool;
+  }
+  function weeklyQuestions(weekKey, track = "ALL") {
+    const rnd = seededRandom("ce-weekly-" + trackKey(weekKey, track));
+    if (track !== "ALL") return shuffledPool(track, rnd).slice(0, WEEKLY_SUBJECT_ITEMS);
     const pick = [];
-    Object.keys(SUBJECTS).forEach((sub) => {
-      const pool = QUESTIONS.filter((q) => q.subject === sub).sort((a, b) => (a.id < b.id ? -1 : 1));
-      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-      pick.push(...pool.slice(0, WEEKLY_PER_SUBJECT));
-    });
+    Object.keys(SUBJECTS).forEach((sub) => pick.push(...shuffledPool(sub, rnd).slice(0, WEEKLY_PER_SUBJECT)));
     return pick;
   }
-  function weeklyStreak() {
+  function weeklyStreak(track = "ALL") {
     let key = isoWeek().key;
-    if (!store.weekly[key]) key = prevWeekKey(key); // this week not done yet: streak can still continue
+    if (!store.weekly[trackKey(key, track)]) key = prevWeekKey(key); // this week not done yet: streak can still continue
     let n = 0;
-    while (store.weekly[key]) { n++; key = prevWeekKey(key); }
+    while (store.weekly[trackKey(key, track)]) { n++; key = prevWeekKey(key); }
     return n;
   }
   function startWeekly() {
     const wk = isoWeek();
-    const qs = weeklyQuestions(wk.key);
-    startSession(qs, "exam", WEEKLY_MIN_PER_ITEM, { weekly: wk.key });
+    startSession(weeklyQuestions(wk.key, weeklyTrack), "exam", WEEKLY_MIN_PER_ITEM, { weekly: trackKey(wk.key, weeklyTrack), weeklyTrack });
+  }
+
+  // ---------- levels (from weekly challenges completed) ----------
+  // Each completed weekly challenge (any track) = 50 XP + 10 XP per correct answer (best attempt counts).
+  const LEVELS = [
+    [0, "Reviewee"], [150, "Problem Solver"], [400, "Formula Master"], [800, "Mock Topnotcher"],
+    [1400, "Board Ready"], [2200, "Board Passer"], [3200, "Topnotcher"],
+  ];
+  const challengeXp = (r) => 50 + 10 * (r.correct || 0);
+  function levelInfo() {
+    const xp = Object.values(store.weekly || {}).reduce((a, r) => a + challengeXp(r), 0);
+    let i = 0;
+    while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1][0]) i++;
+    const [base, name] = LEVELS[i];
+    const next = LEVELS[i + 1];
+    return { xp, level: i + 1, name, next: next ? next[0] : null, nextName: next ? next[1] : null,
+      progress: next ? (xp - base) / (next[0] - base) : 1, done: Object.keys(store.weekly || {}).length };
   }
 
   // ---------- sub-subjects ----------
@@ -187,9 +209,11 @@
     const missed = missedIds().length;
 
     const wk = isoWeek();
-    const wkDone = store.weekly[wk.key];
-    const streak = weeklyStreak();
-    const wkCount = weeklyQuestions(wk.key).length;
+    const wkDone = store.weekly[trackKey(wk.key, weeklyTrack)];
+    const streak = weeklyStreak(weeklyTrack);
+    const wkCount = weeklyQuestions(wk.key, weeklyTrack).length;
+    const tracks = ["ALL", ...Object.keys(SUBJECTS)];
+    const lv = levelInfo();
     const paused = loadQuiz();
     const pausedAnswered = paused ? paused.items.filter((it) => it.picked !== null).length : 0;
     app.innerHTML = `
@@ -203,10 +227,20 @@
           <button class="link" id="discard">Discard</button>
         </div>
       </div>` : ""}
+      <div class="card level">
+        <div class="lvl-badge">${lv.level}</div>
+        <div class="lvl-body">
+          <strong>Level ${lv.level} · ${lv.name}</strong>
+          <div class="progress"><div style="width:${Math.round(lv.progress * 100)}%"></div></div>
+          <div class="muted small">${lv.xp} XP · ${lv.done} challenge${lv.done === 1 ? "" : "s"} done${lv.next ? ` · ${lv.next - lv.xp} XP to ${lv.nextName}` : " · Max level!"}</div>
+        </div>
+      </div>
+
       <div class="card weekly">
+        <div class="chips">${tracks.map((t) => `<button class="chip ${t === weeklyTrack ? "on" : ""}" data-track="${t}">${t === "ALL" ? "All subjects" : t}${store.weekly[trackKey(wk.key, t)] ? " ✓" : ""}</button>`).join("")}</div>
         <div>
           <div class="muted small">Weekly challenge · Week ${wk.week}, ${wk.year}</div>
-          <strong>${wkCount} items · ${wkCount * WEEKLY_MIN_PER_ITEM} minutes · all subjects</strong>
+          <strong>${wkCount} items · ${wkCount * WEEKLY_MIN_PER_ITEM} minutes · ${weeklyTrack === "ALL" ? "all subjects" : esc(SUBJECTS[weeklyTrack])}</strong>
           <div class="muted small">${wkDone ? `Your best: ${wkDone.correct}/${wkDone.total} (${pct(wkDone.correct, wkDone.total)}%)` : "Not taken yet this week"} · Streak: ${streak} week${streak === 1 ? "" : "s"}</div>
         </div>
         <button class="btn" id="weekly">${wkDone ? "Retake" : "Start"}</button>
@@ -310,6 +344,7 @@
         clearQuiz(); renderHome();
       });
     }
+    app.querySelectorAll("[data-track]").forEach((b) => b.addEventListener("click", () => { weeklyTrack = b.dataset.track; renderHome(); }));
   }
 
   function startQuiz(match) {
@@ -458,10 +493,13 @@
     }
     let weeklyNote = "";
     if (quiz.weekly) {
+      const before = levelInfo();
       const prev = store.weekly[quiz.weekly];
       if (!prev || correct > prev.correct) store.weekly[quiz.weekly] = { correct, total, date: new Date().toISOString() };
       save();
-      weeklyNote = `Weekly challenge ${quiz.weekly}: best ${store.weekly[quiz.weekly].correct}/${total} · streak ${weeklyStreak()} week(s)`;
+      const after = levelInfo();
+      weeklyNote = `Weekly challenge ${quiz.weekly.replace(":", " · ")}: best ${store.weekly[quiz.weekly].correct}/${total} · streak ${weeklyStreak(quiz.weeklyTrack)} week(s) · +${after.xp - before.xp} XP`
+        + (after.level > before.level ? ` · Level up! You are now Level ${after.level}: ${after.name}` : ` · Level ${after.level}: ${after.name}`);
     }
     quiz = null;
     history.replaceState({ v: "results" }, "");
@@ -665,10 +703,60 @@
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveQuiz(); });
 
-  // ---------- install on phones (PWA) ----------
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+  // ---------- version & updates ----------
+  const APP_VERSION = window.APP_VERSION || "0.0.0";
+  const RELEASES_API = "https://api.github.com/repos/markybadz/CE-reviewer/releases/latest";
+  const verEl = document.getElementById("ver");
+  if (verEl) verEl.textContent = `v${APP_VERSION}${IS_APK ? " (Android)" : ""}`;
+  const newer = (a, b) => { // is version a newer than b?
+    const pa = String(a).replace(/^v/, "").split(".").map(Number), pb = String(b).replace(/^v/, "").split(".").map(Number);
+    for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); }
+    return false;
+  };
+  function showUpdate(text, label, onClick) {
+    let bar = document.getElementById("update");
+    if (!bar) { bar = document.createElement("div"); bar.id = "update"; document.body.appendChild(bar); }
+    bar.innerHTML = `<span>${text}</span><button class="btn" id="doUpdate">${label}</button><button class="link" id="laterUpdate">Later</button>`;
+    bar.querySelector("#doUpdate").addEventListener("click", onClick);
+    bar.querySelector("#laterUpdate").addEventListener("click", () => bar.remove());
   }
+  async function latestWebVersion() {
+    try {
+      const t = await (await fetch("version.js", { cache: "no-store" })).text();
+      const m = t.match(/APP_VERSION\s*=\s*"([^"]+)"/);
+      return m ? m[1] : null;
+    } catch (_) { return null; }
+  }
+  async function checkApkUpdate() {
+    try {
+      const r = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
+      if (!r.ok) return;
+      const rel = await r.json();
+      if (rel.tag_name && newer(rel.tag_name, APP_VERSION)) {
+        showUpdate(`Update available: ${esc(rel.tag_name)} (you have v${APP_VERSION}).`, "Download", () => window.open(APK_URL, "_blank"));
+      }
+    } catch (_) { /* offline */ }
+  }
+
+  if (IS_APK) {
+    checkApkUpdate();
+  } else if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").then((reg) => {
+      const offer = (w) => showUpdate("A new version of CE Reviewer is ready.", "Refresh", () => w.postMessage("skipWaiting"));
+      if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const w = reg.installing;
+        w && w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) offer(w); });
+      });
+      const check = async () => { const v = await latestWebVersion(); if (v && v !== APP_VERSION) reg.update(); };
+      check();
+      setInterval(check, 30 * 60 * 1000);
+    }).catch(() => {});
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
+  }
+
+  // ---------- install on phones (PWA) ----------
   let installEvt = null;
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);

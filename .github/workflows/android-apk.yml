@@ -44,9 +44,12 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
 
-      - name: Set version
+      - name: Set version from version.js
         run: |
-          sed -i "s/versionCode [0-9]*/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          VERSION=$(grep -oE 'APP_VERSION = "[^"]+"' version.js | cut -d'"' -f2)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s/versionCode [0-9]*/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"${VERSION}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Signing key
         env:
@@ -80,11 +83,18 @@ jobs:
           name: CE-Reviewer-apk
           path: CE-Reviewer.apk
 
-      - name: Publish to the "latest" release
+      - name: Publish release v${{ env.VERSION }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest CE-Reviewer.apk \
-            --title "CE Reviewer Android app (build ${GITHUB_RUN_NUMBER})" \
-            --notes "Download CE-Reviewer.apk on your Android phone, open it and allow installing from this source. Works offline."
+          TAG="v${VERSION}"
+          # Remove the old moving "latest" release from earlier builds, if present.
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Same version rebuilt (e.g. new questions without a version bump): replace the APK.
+            gh release upload "$TAG" CE-Reviewer.apk --clobber
+          else
+            gh release create "$TAG" CE-Reviewer.apk --latest \
+              --title "CE Reviewer ${TAG}" \
+              --notes "Download CE-Reviewer.apk on your Android phone, open it and allow installing from this source. Works offline. Build ${GITHUB_RUN_NUMBER}."
+          fi

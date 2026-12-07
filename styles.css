@@ -179,3 +179,18 @@ tr.area-tr td:first-child { padding-left: 18px; color: var(--muted); }
   .subj-name { display: none; }
   .area-row { grid-template-columns: 1fr 48px auto; gap: 8px; padding: 10px 12px; }
 }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+.chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 4px 12px; font-size: 14px; }
+.chip.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+#update {
+  position: fixed; left: 12px; right: 12px; top: 64px; z-index: 6;
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--accent); border-radius: 12px;
+  padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.15);
+}
+#update span { flex: 1 1 200px; }
+.level { display: flex; align-items: center; gap: 14px; }
+.lvl-badge { flex: 0 0 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: #fff; font-size: 22px; font-weight: 800; }
+.lvl-body { flex: 1; }
+.lvl-body .progress { margin: 6px 0 4px; }
