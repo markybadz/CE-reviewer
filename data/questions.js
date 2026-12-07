@@ -688,4 +688,202 @@ window.QUESTIONS = [
     choices: ["150 m", "240 m", "300 m", "600 m"], answer: 2,
     solution: "Total change = 1 − (−5) = 6%. Stations = 6/0.4 = 15. L = 15 × 20 = 300 m",
   },
+
+  // ---------- Past board: CE Board May 2019 (Chua reviewer) ----------
+  {
+    id: "c19-02", subject: "MSTE", topic: "Trigonometry – Applications", source: "CE Board May 2019 (Chua)",
+    q: "Daylight hours are D(t) = (K/2) sin[(2π/365)(t − 79)] + 12, with t in days and t = 0 on January 1 (not a leap year). With K = 6, when is the day shortest?",
+    choices: ["February 19", "June 20", "November 30", "December 20"], answer: 3,
+    solution: "D is least when the sine is −1: (2π/365)(t − 79) = 3π/2 → t = 79 + 273.75 = 352.75, i.e. about December 20.",
+  },
+  {
+    id: "c19-03", subject: "MSTE", topic: "Probability – Bayes' Theorem", source: "CE Board May 2019 (Chua)",
+    q: "The local forecaster says 'no rain' and is right 2/3 of the time. The weather service says 'rain' and is right 3/4 of the time. With no other data, what is the chance of rain?",
+    choices: ["1/2", "3/5", "2/3", "3/4"], answer: 1,
+    solution: "P(rain) ∝ (1/3)(3/4) = 1/4; P(no rain) ∝ (2/3)(1/4) = 1/6. P = (1/4)/(1/4 + 1/6) = 3/5",
+  },
+  {
+    id: "c19-04", subject: "MSTE", topic: "Engineering Economy – Annual Cost", source: "CE Board May 2019 (Chua)",
+    q: "A standby machine costs ₱3,000, lasts 10 years with ₱600 salvage, and costs ₱100/yr to run. Without it the plant loses 7 days a year at ₱50/day. At MARR 10%, is it worth buying?",
+    choices: ["Yes: annual cost ₱350 vs ₱551", "No: annual cost ₱551 vs ₱350 loss", "Yes: annual cost ₱300 vs ₱350", "They are equal"], answer: 1,
+    solution: "EUAC = 3000(A/P,10%,10) − 600(A/F,10%,10) + 100 = 488.2 − 37.6 + 100 = ₱550.6, more than the ₱350/yr shutdown loss, so it is not justified.",
+  },
+  {
+    id: "c19-10", subject: "MSTE", topic: "Algebra – Word Problems", source: "CE Board May 2019 (Chua)",
+    q: "A father pays his son $5 per correct answer and the son pays $8 per wrong answer. After 26 questions, no money changed hands. How many did the son get right?",
+    choices: ["10", "13", "16", "18"], answer: 2,
+    solution: "5c = 8(26 − c) → 13c = 208 → c = 16 correct, 10 wrong",
+  },
+  {
+    id: "c19-12", subject: "MSTE", topic: "Solid Geometry – Volumes", source: "CE Board May 2019 (Chua)",
+    q: "A metal sphere (density 8,000 kg/m³) weighs 24 kg. It is recast into a solid cone of radius 8 cm, losing 15% of the metal. Find the cone's height.",
+    choices: ["44.8 cm", "38.0 cm", "32.3 cm", "12.7 cm"], answer: 1,
+    solution: "V = 24/8000 = 0.003 m³; after loss 0.00255 m³. h = 3V/(πr²) = 0.00765/(π × 0.0064) = 0.380 m = 38.0 cm",
+  },
+  {
+    id: "c19-13", subject: "MSTE", topic: "Analytic Geometry – Circles", source: "CE Board May 2019 (Chua)",
+    q: "For the circle x² + y² + 2ky = 0, find k if the tangent from (5, 4) to the circle has length 1.",
+    choices: ["−5", "5", "−4", "−2.5"], answer: 0,
+    solution: "Tangent length² = 5² + 4² + 2k(4) = 41 + 8k = 1 → k = −5",
+  },
+  {
+    id: "c19-14", subject: "MSTE", topic: "Differential Calculus – Related Rates", source: "CE Board May 2019 (Chua)",
+    q: "A circular pool's area grows at 16π in²/s. How fast is the radius growing, in inches per minute, when r = 4 in?",
+    choices: ["2 in/min", "8 in/min", "60 in/min", "120 in/min"], answer: 3,
+    solution: "dA/dt = 2πr dr/dt → 16π = 8π dr/dt → dr/dt = 2 in/s = 120 in/min",
+  },
+  {
+    id: "c19-15", subject: "MSTE", topic: "Differential Calculus – Maxima & Minima", source: "CE Board May 2019 (Chua)",
+    q: "A 12 cm wide sheet is made into a rain gutter by turning up both sides at right angles. How much should be turned up for the greatest capacity?",
+    choices: ["2 cm", "3 cm", "4 cm", "6 cm"], answer: 1,
+    solution: "A = x(12 − 2x); dA/dx = 12 − 4x = 0 → x = 3 cm",
+  },
+  {
+    id: "c19-18", subject: "MSTE", topic: "Probability", source: "CE Board May 2019 (Chua)",
+    q: "1 in 2,000 chips is defective. How many chips can be ordered before the chance of at least one defective reaches 45%?",
+    choices: ["900", "1,196", "1,386", "2,000"], answer: 1,
+    solution: "1 − (1999/2000)ⁿ = 0.45 → n = ln 0.55/ln 0.9995 = 1,195.4 → about 1,196 chips",
+  },
+  {
+    id: "c19-19", subject: "MSTE", topic: "Statistics", source: "CE Board May 2019 (Chua)",
+    q: "Scores 1, 2, 3, 4, 5 have frequencies 14, 15, 14, 17, 10. Find the population standard deviation.",
+    choices: ["1.35", "1.36", "1.82", "2.91"], answer: 0,
+    solution: "n = 70, mean = 2.914. σ = √[Σf(x − x̄)²/n] = 1.35 (sample s with n − 1 = 1.36)",
+  },
+  {
+    id: "c19-21", subject: "MSTE", topic: "Engineering Economy – Depreciation", source: "CE Board May 2019 (Chua)",
+    q: "A ₱400,000 machine (₱20,000 salvage) is expected to run 38,000 hours. It ran 4,000 h in year 1 and 6,000 h in year 2. Using the working-hours method, what is the total depreciation by the end of year 2?",
+    choices: ["₱60,000", "₱100,000", "₱126,667", "₱160,000"], answer: 1,
+    solution: "Rate = (400,000 − 20,000)/38,000 = ₱10/h. Total = 10 × (4,000 + 6,000) = ₱100,000 (year 2 alone: ₱60,000)",
+  },
+  {
+    id: "c19-22", subject: "MSTE", topic: "Engineering Economy – Bonds", source: "CE Board May 2019 (Chua)",
+    q: "A bond sells for 930 with a face value of 1,000, pays 70 a year, and matures in 10 years. With a 15 broker's fee per bond, what is the issuer's cost of capital?",
+    choices: ["7.00%", "7.53%", "8.28%", "8.60%"], answer: 2,
+    solution: "Net proceeds 915. Solve 915 = 70(P/A,i,10) + 1000(P/F,i,10) → i ≈ 8.28%",
+  },
+  {
+    id: "c19-24", subject: "MSTE", topic: "Transportation – Dilemma Zone", source: "CE Board May 2019 (Chua)",
+    q: "A car at 45 kph is 28 m from a 15 m wide intersection when the light turns yellow (2.0 s before red). Max deceleration is 5.8 m/s²; it can accelerate from 45 to 65 kph in 6 s. Ignoring reaction time, what should the driver do?",
+    choices: ["Speed up and cross before red", "Brake and stop before the intersection", "Keep the same speed", "Either option works"], answer: 1,
+    solution: "Stopping distance = (12.5)²/(2 × 5.8) = 13.5 m < 28 m, so she can stop. Accelerating (a = 0.926 m/s²) covers only 12.5(2) + ½(0.926)(2)² = 26.9 m in 2 s, short of the 43 m needed to clear. She should stop.",
+  },
+  {
+    id: "c19-26", subject: "MSTE", topic: "Transportation – Spiral Curves", source: "CE Board May 2019 (Chua)",
+    q: "An 80 m spiral connects a tangent to a 180 m radius curve. Using Ls = 0.036v³/R, what is the maximum speed?",
+    choices: ["60.5 kph", "73.7 kph", "80.0 kph", "92.1 kph"], answer: 1,
+    solution: "v³ = Ls·R/0.036 = 80 × 180/0.036 = 400,000 → v = 73.7 kph",
+  },
+  {
+    id: "c19-29", subject: "PSAD", topic: "Construction – Earthwork", source: "CE Board May 2019 (Chua)",
+    q: "A soil weighs 1,163 kg per loose m³, 1,661 kg per bank m³ and 2,077 kg per compacted m³. How many bank m³ are in 593,300 loose m³?",
+    choices: ["415,417 BCM", "332,214 BCM", "847,331 BCM", "476,770 BCM"], answer: 0,
+    solution: "Mass = 593,300 × 1,163 = 690.0 × 10⁶ kg. BCM = mass/1,661 = 415,417 m³ (CCM = mass/2,077 = 332,214 m³)",
+  },
+
+  // ---------- Past board: CE Board Nov 2018 Design (Chua reviewer) ----------
+  {
+    id: "d18-01a", subject: "PSAD", topic: "Loads – Live Load Reduction", source: "CE Board Nov 2018 (Chua)",
+    q: "Interior columns are spaced 8 m each way. Using L = L₀(0.25 + 4.57/√A_I) with A_I = 4 × tributary area, find the reduced service live load on a column carrying only a 2.4 kPa floor.",
+    choices: ["153.6 kN", "82.3 kN", "76.8 kN", "61.4 kN"], answer: 1,
+    solution: "Tributary = 64 m², A_I = 256 m². Factor = 0.25 + 4.57/16 = 0.536 (≥ 0.5). L = 2.4 × 64 × 0.536 = 82.3 kN",
+  },
+  {
+    id: "d18-01c", subject: "PSAD", topic: "Loads – Dead Load", source: "CE Board Nov 2018 (Chua)",
+    q: "A three-storey building has columns 8 m apart each way. Roof dead load is 5 kPa and each floor is 7 kPa. Find the total dead load on an interior column at ground level (roof plus 3rd and 2nd floors).",
+    choices: ["1,216 kN", "1,344 kN", "896 kN", "768 kN"], answer: 0,
+    solution: "Tributary = 64 m². D = (5 + 7 + 7) × 64 = 1,216 kN",
+  },
+  {
+    id: "d18-03b", subject: "PSAD", topic: "Construction – Concrete Mix Design", source: "CE Board Nov 2018 (Chua)",
+    q: "A mix uses 180 kg of water per m³ with a water–cement ratio of 0.48 by weight. How much cement is needed for 10 m³ of concrete?",
+    choices: ["17.7 kN", "36.8 kN", "37.5 kN", "3.75 kN"], answer: 1,
+    solution: "Cement = 180/0.48 = 375 kg/m³. For 10 m³: 3,750 kg × 9.81 = 36.8 kN",
+  },
+  {
+    id: "d18-03c", subject: "PSAD", topic: "Construction – Concrete Mix Design", source: "CE Board Nov 2018 (Chua)",
+    q: "In 1 m³ of concrete, cement, water, coarse aggregate and air together occupy 0.55 m³. With sand specific gravity 2.64, what is the dry sand weight?",
+    choices: ["11.65 kN", "14.24 kN", "5.31 kN", "2.64 kN"], answer: 0,
+    solution: "Sand volume = 1 − 0.55 = 0.45 m³. W = 0.45 × 2.64 × 9.81 = 11.65 kN",
+  },
+
+  // ---------- Past board: CE Board May 2018 MSTE (Chua reviewer) ----------
+  {
+    id: "c18-01", subject: "MSTE", topic: "Algebra – Logarithms", source: "CE Board May 2018 (Chua)",
+    q: "Richter magnitude is R = log(I/I₀). The 1989 San Francisco earthquake measured 6.90. How many times the reference intensity was it?",
+    choices: ["6.9 × 10⁶", "7.94 × 10⁶", "6.90 × 10⁵", "9.97 × 10²"], answer: 1,
+    solution: "I/I₀ = 10^6.90 = 7,943,282 ≈ 7.94 × 10⁶ times",
+  },
+  {
+    id: "c18-02", subject: "MSTE", topic: "Solid Geometry – Similar Solids", source: "CE Board May 2018 (Chua)",
+    q: "An icicle is a cone 5 times as long as its top diameter. Later its length has doubled and its generating (half) angle has also doubled. How many times heavier is it now?",
+    choices: ["8", "16", "32.7", "40.8"], answer: 2,
+    solution: "Before: tan α = 0.5/5 = 0.1, r = 0.5w, h = 5w. After: tan 2α = 0.2/0.99 = 0.202, h = 10w, r = 2.02w. Ratio = (2.02² × 10)/(0.5² × 5) = 32.7",
+  },
+  {
+    id: "c18-03", subject: "MSTE", topic: "Physics – Kinematics", source: "CE Board May 2018 (Chua)",
+    q: "A batter hits a high fly ball, then runs in a straight line and catches it. Which had the greater displacement?",
+    choices: ["They have the same displacement", "The batter", "The ball", "They travelled the same distance"], answer: 0,
+    solution: "Both start at the plate and end at the catch point, so their displacements are equal (the ball's path length is longer).",
+  },
+  {
+    id: "c18-04", subject: "MSTE", topic: "Transportation – Pavement Markings", source: "CE Board May 2018 (Chua)",
+    q: "Edge lines are installed for all of the following EXCEPT:",
+    choices: ["To discourage travel on shoulders", "To guide drivers at night and in bad weather", "To guide drivers past hazards near the pavement edge", "To prevent parking at or near intersections"], answer: 3,
+    solution: "Edge lines delineate the pavement edge; parking restrictions use curb markings and signs.",
+  },
+  {
+    id: "c18-05", subject: "MSTE", topic: "Algebra – Exponential Decay", source: "CE Board May 2018 (Chua)",
+    q: "Strontium-90 has a half-life of 28 years. How long will 60 g take to decay to 10 g?",
+    choices: ["56.0 years", "72.4 years", "84.0 years", "168 years"], answer: 1,
+    solution: "10 = 60(½)^(t/28) → t = 28 log₂ 6 = 28 × 2.585 = 72.4 years",
+  },
+  {
+    id: "c18-06", subject: "MSTE", topic: "Algebra – Radicals", source: "CE Board May 2018 (Chua)",
+    q: "The number of plant species on a Galapagos island is f(A) = 28.5∛A, with A in square miles. How many species are on an 8 sq mi island?",
+    choices: ["57", "80", "114", "228"], answer: 0,
+    solution: "f(8) = 28.5 × ∛8 = 28.5 × 2 = 57",
+  },
+  {
+    id: "c18-07", subject: "MSTE", topic: "Algebra – Exponential Decay", source: "CE Board May 2018 (Chua)",
+    q: "The percentage of radioactive material in milk after t days is y = 100(2.7)^(−0.1t). Estimate it after 30 days.",
+    choices: ["2.7%", "5.1%", "10.0%", "37.0%"], answer: 1,
+    solution: "y = 100(2.7)^(−3) = 100/19.68 = 5.08%",
+  },
+  {
+    id: "c18-08", subject: "MSTE", topic: "Algebra – Exponential Decay", source: "CE Board May 2018 (Chua)",
+    q: "Radium has a half-life of 1,690 years. How much of 1 g remains after 1,000 years?",
+    choices: ["0.408 g", "0.592 g", "0.664 g", "0.736 g"], answer: 2,
+    solution: "m = (½)^(1000/1690) = 0.664 g",
+  },
+  {
+    id: "c18-09", subject: "MSTE", topic: "Algebra – Variation", source: "CE Board May 2018 (Chua)",
+    q: "A beam's safe load varies jointly as width and the square of depth, and inversely as length. A beam ½ ft wide, ⅓ ft deep and 10 ft long carries 12 tons. What does a beam ⅔ ft wide, ½ ft deep and 16 ft long carry?",
+    choices: ["18.0 tons", "22.5 tons", "27.0 tons", "36.0 tons"], answer: 1,
+    solution: "W = kbh²/L → k = 12 × 10/(0.5 × 1/9) = 2160. W = 2160 × (2/3)(1/4)/16 = 22.5 tons",
+  },
+  {
+    id: "c18-10", subject: "MSTE", topic: "Algebra – Inequalities", source: "CE Board May 2018 (Chua)",
+    q: "Acme charges $4/day + $0.15/mile; Interstate charges $20/day + $0.05/mile. Below how many miles per day is Acme cheaper?",
+    choices: ["80", "120", "160", "200"], answer: 2,
+    solution: "4 + 0.15x < 20 + 0.05x → 0.10x < 16 → x < 160 miles",
+  },
+  {
+    id: "c18-11", subject: "MSTE", topic: "Algebra – Logarithms", source: "CE Board May 2018 (Chua)",
+    q: "Radiation through a lead shield follows ln(I/I₀) = −kx with k = 2.1. What thickness reduces intensity to 3%?",
+    choices: ["0.48", "1.11", "1.67", "3.51"], answer: 2,
+    solution: "x = −ln(0.03)/2.1 = 3.507/2.1 = 1.67",
+  },
+  {
+    id: "c18-12", subject: "MSTE", topic: "Algebra – Percent", source: "CE Board May 2018 (Chua)",
+    q: "After a 30% discount, a computer costs $980. What was the original price?",
+    choices: ["$1,274", "$1,300", "$1,400", "$1,500"], answer: 2,
+    solution: "0.70P = 980 → P = $1,400",
+  },
+  {
+    id: "c18-13", subject: "MSTE", topic: "Algebra – Arithmetic Progression", source: "CE Board May 2018 (Chua)",
+    q: "Carpet rolls are stacked in 20 rows: 3 on top, 4 in the next row, and so on, with 22 in the bottom row. How many rolls in all?",
+    choices: ["220", "250", "253", "275"], answer: 1,
+    solution: "S = n(a₁ + aₙ)/2 = 20(3 + 22)/2 = 250",
+  },
 ];

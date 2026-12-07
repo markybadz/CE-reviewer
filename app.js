@@ -34,7 +34,13 @@
   const missedIds = () => Object.keys(store.attempts).filter((id) => store.attempts[id].lastCorrect === false);
 
   // ---------- state ----------
-  let setup = { subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false };
+  let setup = { subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false, source: "all" };
+  const SOURCE_FILTERS = {
+    all: ["All questions", () => true],
+    recent: ["Recent past boards (2018–2019)", (q) => /201[89]/.test(q.source || "")],
+    boards: ["All past board questions", (q) => !!q.source],
+    practice: ["Practice set only", (q) => !q.source],
+  };
   let quiz = null;
   let timerId = null;
 
@@ -70,6 +76,11 @@
         <label class="row">Number of items
           <input id="count" type="number" min="1" max="${QUESTIONS.length}" value="${setup.count}" />
         </label>
+        <label class="row">Questions from
+          <select id="source">
+            ${Object.entries(SOURCE_FILTERS).map(([k, [label, fn]]) => `<option value="${k}" ${setup.source === k ? "selected" : ""}>${label} (${QUESTIONS.filter(fn).length})</option>`).join("")}
+          </select>
+        </label>
         <label class="row" id="timeRow" ${setup.mode === "exam" ? "" : "hidden"}>Minutes per item
           <input id="mpi" type="number" min="1" max="10" value="${setup.minutesPerItem}" />
         </label>
@@ -88,6 +99,7 @@
       renderHome();
     }));
     app.querySelector("#mode").addEventListener("change", (e) => { setup.mode = e.target.value; renderHome(); });
+    app.querySelector("#source").addEventListener("change", (e) => { setup.source = e.target.value; });
     app.querySelector("#count").addEventListener("change", (e) => { setup.count = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#mpi").addEventListener("change", (e) => { setup.minutesPerItem = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#missedOnly").addEventListener("change", (e) => { setup.missedOnly = e.target.checked; });
@@ -95,12 +107,12 @@
   }
 
   function startQuiz() {
-    let pool = QUESTIONS.filter((q) => setup.subjects.includes(q.subject));
+    let pool = QUESTIONS.filter((q) => setup.subjects.includes(q.subject) && SOURCE_FILTERS[setup.source][1](q));
     if (setup.missedOnly) {
       const m = new Set(missedIds());
       pool = pool.filter((q) => m.has(q.id));
     }
-    if (!pool.length) { alertBox("No questions match. Pick at least one subject."); return; }
+    if (!pool.length) { alertBox("No questions match. Try another subject or source."); return; }
 
     const items = shuffle(pool).slice(0, setup.count).map((q) => {
       const order = shuffle(q.choices.map((_, i) => i));
