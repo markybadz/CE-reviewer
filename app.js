@@ -202,8 +202,8 @@
       </div>
 
       ${IS_APK ? "" : `<div class="card apk">
-        <div><strong>Android app</strong><div class="muted small">Download the APK and install it. Works offline.</div></div>
-        <a class="btn" href="${APK_URL}">Download APK</a>
+        <div><strong>Get the app</strong><div class="muted small">Android (.apk) and iPhone versions. Free, works offline.</div></div>
+        <a class="btn" href="install/">Install on your phone</a>
       </div>`}
 
       <div class="card">

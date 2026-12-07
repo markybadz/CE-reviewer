@@ -92,9 +92,9 @@ jobs:
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
           if gh release view "$TAG" >/dev/null 2>&1; then
             # Same version rebuilt (e.g. new questions without a version bump): replace the APK.
-            gh release upload "$TAG" CE-Reviewer.apk --clobber
+            gh release upload "$TAG" CE-Reviewer.apk install/CE-Reviewer-iOS.mobileconfig --clobber
           else
-            gh release create "$TAG" CE-Reviewer.apk --latest \
+            gh release create "$TAG" CE-Reviewer.apk install/CE-Reviewer-iOS.mobileconfig --latest \
               --title "CE Reviewer ${TAG}" \
-              --notes "Download CE-Reviewer.apk on your Android phone, open it and allow installing from this source. Works offline. Build ${GITHUB_RUN_NUMBER}."
+              --notes "Android: download CE-Reviewer.apk, open it and allow installing from this source. iPhone/iPad: open CE-Reviewer-iOS.mobileconfig in Safari, then Settings > Profile Downloaded > Install. Install page: https://markybadz.github.io/CE-reviewer/install/ . Build ${GITHUB_RUN_NUMBER}."
           fi
