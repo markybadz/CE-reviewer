@@ -28,7 +28,7 @@
     if (!quiz) return;
     try {
       localStorage.setItem(QUIZ_KEY, JSON.stringify(Object.assign({}, quiz, {
-        items: quiz.items.map((it) => ({ id: it.q.id, order: it.order, picked: it.picked, checked: !!it.checked })),
+        items: quiz.items.map((it) => ({ id: it.q.id, order: it.order, picked: it.picked, checked: !!it.checked, flag: !!it.flag, recorded: !!it.recorded })),
       })));
     } catch (_) { /* storage full: ignore */ }
   }
@@ -130,11 +130,16 @@
   // q.area when set, otherwise from its topic; anything unmatched falls into the subject's first area.
   const AREAS = {
     MSTE: [
-      ["Mathematics", /algebra|trigonometr|geometr|calculus|differential|integral|probabilit|statistic|permutation|combination|vector|numerical|matri|complex|number|series|progression|physics|dynamics|kinematic/i],
+      ["Algebra", /algebra|logarithm|exponent|quadratic|radical|variation|progression|series|word problem|work problem|motion problem|percent|inequalit|function|number|digit|age problem|mixture|clock/i],
+      ["Trigonometry", /trigonometr|heights|spherical/i],
+      ["Geometry", /geometr|area|volume|polyhedr|solid|circle|conic|parabola|ellipse|hyperbola|polar|vector/i],
+      ["Calculus", /calculus|differential|integral|derivative|limit|maxima|minima|related rate/i],
+      ["Probability & Statistics", /probabilit|statistic|permutation|combination|bayes|mean|variance/i],
+      ["Other Math & Physics", /physics|dynamics|kinematic|numerical|matri|complex|mechanic/i],
       ["Engineering Economy", /econom|interest|annuit|depreciation|break-?even|bond|cost/i],
       ["Surveying", /survey|leveling|levelling|taping|bearing|traverse|stadia|curve(?!s? ?–? ?(spiral|vertical))|area by|earthwork volume/i],
       ["Transportation", /transport|highway|traffic|pavement|sight distance|spiral|vertical curve|port|harbor|airport|accident|dilemma|grade/i],
-      ["Construction Management", /construction (management|methods)|project management|cpm|pert|scheduling|contract/i],
+      ["Construction Management", /construction|project management|cpm|pert|scheduling|contract/i],
     ],
     HGE: [
       ["Hydraulics", /fluid|hydraul|buoyan|open channel|manning|orifice|weir|pipe|coastal|wave|groundwater|hydrolog|pump|water hammer|flow|pressure on/i],
@@ -146,6 +151,7 @@
       ["Construction", /construction|concrete|earthwork|formwork|estimat/i],
     ],
   };
+  const FALLBACK = { MSTE: "Other Math & Physics" };
   const areaCache = new Map();
   function areaOf(q) {
     if (areaCache.has(q.id)) return areaCache.get(q.id);
@@ -153,7 +159,7 @@
     let a = q.area && list.some(([n]) => n === q.area) ? q.area : null;
     // Check the topic's first part ("Surveying – Curves" -> "Surveying") before the whole topic.
     const head = String(q.topic || "").split(/\s[–-]\s/)[0];
-    if (!a) { const m = list.find(([, re]) => re.test(head)) || list.find(([, re]) => re.test(q.topic || "")); a = m ? m[0] : (list[0] ? list[0][0] : "General"); }
+    if (!a) { const m = list.find(([, re]) => re.test(head)) || list.find(([, re]) => re.test(q.topic || "")); a = m ? m[0] : FALLBACK[q.subject] || (list[0] ? list[0][0] : "General"); }
     areaCache.set(q.id, a);
     return a;
   }
@@ -365,7 +371,7 @@
       return { q, order, picked: null, checked: false };
     });
     quiz = Object.assign({
-      mode, items, i: 0, revealed: false,
+      mode, items, i: 0,
       deadline: mode === "exam" ? Date.now() + items.length * minutesPerItem * 60000 : null,
       startedAt: Date.now(),
     }, extra);
@@ -387,8 +393,9 @@
     saveQuiz();
     const it = quiz.items[quiz.i];
     const n = quiz.items.length;
-    const reveal = quiz.mode === "practice" && quiz.revealed;
+    const reveal = quiz.mode === "practice" && !!it.checked;
     const answered = quiz.items.filter((x) => x.picked !== null).length;
+    const flagged = quiz.items.filter((x) => x.flag).length;
 
     app.innerHTML = `
       <div class="progress" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${quiz.i}"><div style="width:${pct(quiz.i, n)}%"></div></div>
@@ -409,33 +416,46 @@
         ${reveal ? `<div class="solution" role="status"><strong>${it.picked === it.q.answer ? "Correct." : "Not quite."}</strong> ${esc(it.q.solution)}</div>` : ""}
         <div class="actions">
           ${quiz.i > 0 && quiz.mode === "exam" ? `<button class="btn ghost" id="prev">Previous</button>` : ""}
-          ${quiz.mode === "practice" && !reveal ? `<button class="btn" id="check" ${it.picked === null ? "disabled" : ""}>Check answer</button>` : ""}
+          ${quiz.mode === "exam" ? `<button class="btn ghost flag-btn ${it.flag ? "on" : ""}" id="flag" aria-pressed="${!!it.flag}">${it.flag ? "⚑ Flagged" : "⚑ Flag"}</button>` : ""}
+          ${quiz.mode === "practice" && !reveal ? `<span class="muted small hint">Tap a choice to see the answer</span>` : ""}
           ${quiz.mode === "exam" || reveal ? `<button class="btn" id="next">${quiz.i === n - 1 ? "Finish" : "Next"}</button>` : ""}
           <button class="btn ghost" id="quit">End session</button>
         </div>
-        ${quiz.mode === "exam" ? `<p class="muted small">${answered} of ${n} answered</p>` : ""}
-      </div>`;
+      </div>
+      ${quiz.mode === "exam" ? `<div class="card qgrid-card">
+        <div class="muted small">${answered} of ${n} answered${flagged ? ` · ${flagged} flagged` : ""} · tap a number to jump</div>
+        <div class="qgrid">${quiz.items.map((x, k) => `<button class="qnum${k === quiz.i ? " cur" : ""}${x.picked !== null ? " ans" : ""}${x.flag ? " flag" : ""}" data-jump="${k}" aria-label="Item ${k + 1}${x.picked !== null ? ", answered" : ""}${x.flag ? ", flagged" : ""}"${k === quiz.i ? ' aria-current="true"' : ""}>${k + 1}</button>`).join("")}</div>
+      </div>` : ""}`;
     if (newItem) window.scrollTo(0, 0);
 
     app.querySelectorAll("[data-ci]").forEach((el) => el.addEventListener("click", () => {
       it.picked = parseInt(el.dataset.ci, 10);
+      if (quiz.mode === "practice") {
+        // Practice: show the answer right away and save the result to progress.
+        it.checked = true;
+        recordAttempt(it);
+        renderQuestion();
+        const sol = app.querySelector(".solution");
+        if (sol) sol.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        return;
+      }
       renderQuestion();
-      const chk = app.querySelector("#check") || app.querySelector("#next");
-      if (chk) chk.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      const nx = app.querySelector("#next");
+      if (nx) nx.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }));
     const on = (id, fn) => { const el = app.querySelector(id); if (el) el.addEventListener("click", fn); };
-    on("#check", () => {
-      quiz.revealed = true; it.checked = true; renderQuestion();
-      const sol = app.querySelector(".solution");
-      if (sol) sol.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    });
+    on("#flag", () => { it.flag = !it.flag; renderQuestion(); });
+    app.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => {
+      quiz.i = parseInt(b.dataset.jump, 10); renderQuestion(true);
+    }));
     on("#next", () => {
       if (quiz.i === n - 1) {
         const left = quiz.mode === "exam" ? n - answered : 0;
-        if (left && !confirmTap(app.querySelector("#next"), `${left} unanswered. Tap again to finish`)) return;
+        const warn = [left ? `${left} unanswered` : "", quiz.mode === "exam" && flagged ? `${flagged} flagged` : ""].filter(Boolean).join(", ");
+        if (warn && !confirmTap(app.querySelector("#next"), `${warn}. Tap again to finish`)) return;
         return finishQuiz();
       }
-      quiz.i++; quiz.revealed = false; renderQuestion(true);
+      quiz.i++; renderQuestion(true);
     });
     on("#prev", () => { quiz.i--; renderQuestion(true); });
     on("#quit", () => {
@@ -461,10 +481,23 @@
     const idx = "1234".indexOf(k) >= 0 ? "1234".indexOf(k) : "abcd".indexOf(k);
     const click = (sel) => { const el = app.querySelector(sel); if (el && !el.disabled) { e.preventDefault(); el.click(); return true; } return false; };
     if (idx >= 0) click(`.choice:nth-of-type(${idx + 1})`);
-    else if (k === "enter" && e.target.tagName !== "BUTTON") { if (!click("#check")) click("#next"); }
+    else if (k === "enter" && e.target.tagName !== "BUTTON") click("#next");
+    else if (k === "f") click("#flag");
     else if (k === "arrowright" && quiz.mode === "exam" && quiz.i < quiz.items.length - 1) click("#next");
     else if (k === "arrowleft") click("#prev");
   });
+
+  // Add one item's result to progress, once. Practice items are saved as soon as they're answered.
+  function recordAttempt(it, noSave) {
+    if (it.recorded) return;
+    const ok = it.picked === it.q.answer;
+    const a = store.attempts[it.q.id] || { seen: 0, correct: 0 };
+    a.seen++; if (ok) a.correct++;
+    a.lastCorrect = ok;
+    store.attempts[it.q.id] = a;
+    it.recorded = true;
+    if (!noSave) save();
+  }
 
   function finishQuiz() {
     stopTimer();
@@ -474,12 +507,8 @@
     const answered = quiz.items.filter((it) => quiz.mode === "exam" || it.checked);
     let correct = 0;
     answered.forEach((it) => {
-      const ok = it.picked === it.q.answer;
-      if (ok) correct++;
-      const a = store.attempts[it.q.id] || { seen: 0, correct: 0 };
-      a.seen++; if (ok) a.correct++;
-      a.lastCorrect = ok;
-      store.attempts[it.q.id] = a;
+      if (it.picked === it.q.answer) correct++;
+      recordAttempt(it, true);
     });
     const total = quiz.mode === "exam" ? quiz.items.length : answered.length;
     if (total) {

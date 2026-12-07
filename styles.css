@@ -194,3 +194,15 @@ tr.area-tr td:first-child { padding-left: 18px; color: var(--muted); }
   background: var(--accent); color: #fff; font-size: 22px; font-weight: 800; }
 .lvl-body { flex: 1; }
 .lvl-body .progress { margin: 6px 0 4px; }
+
+/* ---------- mock exam question grid ---------- */
+.qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin-top: 10px; }
+.qnum {
+  position: relative; min-height: 44px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.qnum.ans { background: color-mix(in srgb, var(--accent) 14%, var(--card)); border-color: var(--accent); }
+.qnum.cur { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qnum.flag::after { content: "⚑"; position: absolute; top: 1px; right: 4px; font-size: 11px; color: #d97706; }
+.flag-btn.on { color: #b45309; border-color: #d97706; background: color-mix(in srgb, #d97706 10%, transparent); }
+.hint { align-self: center; }
