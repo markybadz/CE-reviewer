@@ -1,0 +1,17 @@
+{
+  "name": "ce-reviewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CE Board Exam Reviewer: Android wrapper build (Capacitor)",
+  "scripts": {
+    "build:web": "rm -rf www && mkdir -p www && cp -r index.html app.js styles.css sw.js manifest.webmanifest data icons www/"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.0"
+  }
+}

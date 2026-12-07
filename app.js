@@ -7,6 +7,8 @@
   const PASSING = 70; // PRC passing general average, in percent
   const LETTERS = ["A", "B", "C", "D", "E"];
   const app = document.getElementById("app");
+  const APK_URL = "https://github.com/markybadz/CE-reviewer/releases/latest/download/CE-Reviewer.apk";
+  const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
   // ---------- storage ----------
   function load() {
@@ -65,6 +67,11 @@
             <div class="count">${counts[code] || 0} questions</div>
           </button>`).join("")}
       </div>
+
+      ${IS_APK ? "" : `<div class="card apk">
+        <div><strong>Android app</strong><div class="muted small">Download the APK and install it. Works offline.</div></div>
+        <a class="btn" href="${APK_URL}">Download APK</a>
+      </div>`}
 
       <div class="card">
         <label class="row">Mode
@@ -380,7 +387,7 @@
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
   function showInstall(html, onClick) {
-    if (standalone || localStorage.getItem("ce-install-dismissed")) return;
+    if (IS_APK || standalone || localStorage.getItem("ce-install-dismissed")) return;
     let bar = document.getElementById("install");
     if (!bar) { bar = document.createElement("div"); bar.id = "install"; document.body.appendChild(bar); }
     bar.innerHTML = `<span>${html}</span>${onClick ? `<button class="btn" id="doInstall">Install</button>` : ""}<button class="link" id="noInstall">Not now</button>`;

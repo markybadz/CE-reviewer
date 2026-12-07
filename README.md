@@ -22,6 +22,16 @@ The app is a Progressive Web App, so it installs from the browser on any Android
 
 Installing needs the app served over HTTPS (for example GitHub Pages or Netlify). Opening `index.html` directly from disk works for studying but can't be installed.
 
+## Android APK
+
+Every push to `main` builds an Android app with Capacitor (`.github/workflows/android-apk.yml`) and publishes it as the **latest** release:
+
+https://github.com/markybadz/CE-reviewer/releases/latest/download/CE-Reviewer.apk
+
+Open that link on an Android phone, download, and allow installing from your browser when asked. The app bundles all questions and works fully offline.
+
+Signing: without a saved key each build is signed with a fresh key, so installing a newer APK over an older one requires uninstalling first (progress is lost). To let phones update in place, add repo secrets `ANDROID_KEYSTORE_B64` (base64 of a .jks with alias `cereviewer`) and `ANDROID_KEYSTORE_PASSWORD`.
+
 ## Reference PDFs
 
 The References tab lists the past board exams and books the questions are drawn from (`data/references.js`). The PDFs are not committed. For local use, copy them into `references/` and set `REFERENCE_FILES_INCLUDED = true` in `data/references.js`; the tab then links to each file.
