@@ -117,3 +117,6 @@ th { color: var(--muted); font-weight: 600; font-size: 14px; }
 .row-between a { overflow-wrap: anywhere; }
 .apk { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .apk .btn { text-decoration: none; }
+.weekly { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+.weekly-tag { font-size: 14px; }

@@ -14,9 +14,9 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (s && s.attempts && s.sessions) return s;
+      if (s && s.attempts && s.sessions) { s.weekly = s.weekly || {}; return s; }
     } catch (_) { /* ignore */ }
-    return { attempts: {}, sessions: [] };
+    return { attempts: {}, sessions: [], weekly: {} };
   }
   function save() { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
   let store = load();
@@ -33,6 +33,53 @@
   }
   const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  // ---------- weekly challenge ----------
+  const WEEKLY_PER_SUBJECT = 5;
+  const WEEKLY_MIN_PER_ITEM = 2;
+  function isoWeek(d = new Date()) {
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    const y = t.getUTCFullYear();
+    const w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7);
+    return { year: y, week: w, key: `${y}-W${String(w).padStart(2, "0")}` };
+  }
+  function prevWeekKey(key) {
+    const [y, w] = key.split("-W").map(Number);
+    // Monday of ISO week w, minus 7 days
+    const jan4 = new Date(Date.UTC(y, 0, 4));
+    const mon = new Date(jan4); mon.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() || 7) - 1) + (w - 1) * 7 - 7);
+    return isoWeek(new Date(mon.getUTCFullYear(), mon.getUTCMonth(), mon.getUTCDate())).key;
+  }
+  function seededRandom(seedStr) {
+    let h = 1779033703 ^ seedStr.length;
+    for (let i = 0; i < seedStr.length; i++) { h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    let a = h >>> 0;
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function weeklyQuestions(key) {
+    const rnd = seededRandom("ce-weekly-" + key);
+    const pick = [];
+    Object.keys(SUBJECTS).forEach((sub) => {
+      const pool = QUESTIONS.filter((q) => q.subject === sub).sort((a, b) => (a.id < b.id ? -1 : 1));
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      pick.push(...pool.slice(0, WEEKLY_PER_SUBJECT));
+    });
+    return pick;
+  }
+  function weeklyStreak() {
+    let key = isoWeek().key;
+    if (!store.weekly[key]) key = prevWeekKey(key); // this week not done yet: streak can still continue
+    let n = 0;
+    while (store.weekly[key]) { n++; key = prevWeekKey(key); }
+    return n;
+  }
+  function startWeekly() {
+    const wk = isoWeek();
+    const qs = weeklyQuestions(wk.key);
+    startSession(qs, "exam", WEEKLY_MIN_PER_ITEM, { weekly: wk.key });
+  }
+
   const missedIds = () => Object.keys(store.attempts).filter((id) => store.attempts[id].lastCorrect === false);
 
   // ---------- state ----------
@@ -55,7 +102,20 @@
     QUESTIONS.forEach((q) => { counts[q.subject] = (counts[q.subject] || 0) + 1; });
     const missed = missedIds().length;
 
+    const wk = isoWeek();
+    const wkDone = store.weekly[wk.key];
+    const streak = weeklyStreak();
+    const wkCount = weeklyQuestions(wk.key).length;
     app.innerHTML = `
+      <div class="card weekly">
+        <div>
+          <div class="muted small">Weekly challenge · Week ${wk.week}, ${wk.year}</div>
+          <strong>${wkCount} items · ${wkCount * WEEKLY_MIN_PER_ITEM} minutes · all subjects</strong>
+          <div class="muted small">${wkDone ? `Your best: ${wkDone.correct}/${wkDone.total} (${pct(wkDone.correct, wkDone.total)}%)` : "Not taken yet this week"} · Streak: ${streak} week${streak === 1 ? "" : "s"}</div>
+        </div>
+        <button class="btn" id="weekly">${wkDone ? "Retake" : "Start"}</button>
+      </div>
+
       <h2>Start a review session</h2>
       <p class="sub">${QUESTIONS.length} questions across the three CE board exam subjects.</p>
 
@@ -111,6 +171,7 @@
     app.querySelector("#mpi").addEventListener("change", (e) => { setup.minutesPerItem = Math.max(1, parseInt(e.target.value, 10) || 1); });
     app.querySelector("#missedOnly").addEventListener("change", (e) => { setup.missedOnly = e.target.checked; });
     app.querySelector("#start").addEventListener("click", startQuiz);
+    app.querySelector("#weekly").addEventListener("click", startWeekly);
   }
 
   function startQuiz() {
@@ -121,15 +182,19 @@
     }
     if (!pool.length) { alertBox("No questions match. Try another subject or source."); return; }
 
-    const items = shuffle(pool).slice(0, setup.count).map((q) => {
+    startSession(shuffle(pool).slice(0, setup.count), setup.mode, setup.minutesPerItem, {});
+  }
+
+  function startSession(questions, mode, minutesPerItem, extra) {
+    const items = questions.map((q) => {
       const order = shuffle(q.choices.map((_, i) => i));
       return { q, order, picked: null };
     });
-    quiz = {
-      mode: setup.mode, items, i: 0, revealed: false,
-      secondsLeft: setup.mode === "exam" ? items.length * setup.minutesPerItem * 60 : null,
+    quiz = Object.assign({
+      mode, items, i: 0, revealed: false,
+      secondsLeft: mode === "exam" ? items.length * minutesPerItem * 60 : null,
       startedAt: Date.now(),
-    };
+    }, extra);
     if (quiz.mode === "exam") {
       timerId = setInterval(() => {
         quiz.secondsLeft--;
@@ -157,7 +222,7 @@
       <div class="progress"><div style="width:${pct(quiz.i, n)}%"></div></div>
       <div class="card">
         <div class="qhead">
-          <span>Item ${quiz.i + 1} of ${n} · <span class="tag">${it.q.subject}</span> <span class="tag">${esc(it.q.topic)}</span>${it.q.source ? ` <span class="tag">${esc(it.q.source)}</span>` : ""}</span>
+          <span>${quiz.weekly ? "🏆 Weekly · " : ""}Item ${quiz.i + 1} of ${n} · <span class="tag">${it.q.subject}</span> <span class="tag">${esc(it.q.topic)}</span>${it.q.source ? ` <span class="tag">${esc(it.q.source)}</span>` : ""}</span>
           ${quiz.mode === "exam" ? `<span class="timer">${fmtTime(quiz.secondsLeft)}</span>` : ""}
         </div>
         <p class="stem">${esc(it.q.q)}</p>
@@ -215,11 +280,18 @@
       store.sessions = store.sessions.slice(0, 50);
       save();
     }
-    renderResults(answered, correct, total);
+    let weeklyNote = "";
+    if (quiz.weekly) {
+      const prev = store.weekly[quiz.weekly];
+      if (!prev || correct > prev.correct) store.weekly[quiz.weekly] = { correct, total, date: new Date().toISOString() };
+      save();
+      weeklyNote = `Weekly challenge ${quiz.weekly}: best ${store.weekly[quiz.weekly].correct}/${total} · streak ${weeklyStreak()} week(s)`;
+    }
+    renderResults(answered, correct, total, weeklyNote);
     quiz = null;
   }
 
-  function renderResults(items, correct, total) {
+  function renderResults(items, correct, total, note) {
     const score = pct(correct, total);
     const passed = score >= PASSING;
     app.innerHTML = `
@@ -227,6 +299,7 @@
         <h2>Session result</h2>
         <div class="score ${passed ? "pass" : "fail"}">${score}%</div>
         <p class="muted">${correct} of ${total} correct · passing mark is ${PASSING}%</p>
+        ${note ? `<p class="tag weekly-tag">🏆 ${esc(note)}</p>` : ""}
         <div class="actions">
           <button class="btn" id="again">New session</button>
           <button class="btn ghost" id="stats">See progress</button>
@@ -289,7 +362,7 @@
       </div>`;
     app.querySelector("#reset").addEventListener("click", (e) => {
       if (e.target.dataset.confirm) {
-        store = { attempts: {}, sessions: [] }; save(); renderStats();
+        store = { attempts: {}, sessions: [], weekly: {} }; save(); renderStats();
       } else {
         e.target.dataset.confirm = "1"; e.target.textContent = "Click again to erase all progress";
       }
