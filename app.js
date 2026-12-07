@@ -1,0 +1,289 @@
+(() => {
+  "use strict";
+
+  const QUESTIONS = window.QUESTIONS || [];
+  const SUBJECTS = window.SUBJECTS || {};
+  const STORE_KEY = "ce-reviewer-v1";
+  const PASSING = 70; // PRC passing general average, in percent
+  const LETTERS = ["A", "B", "C", "D", "E"];
+  const app = document.getElementById("app");
+
+  // ---------- storage ----------
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (s && s.attempts && s.sessions) return s;
+    } catch (_) { /* ignore */ }
+    return { attempts: {}, sessions: [] };
+  }
+  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+  let store = load();
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function shuffle(a) {
+    const arr = a.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+  const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const missedIds = () => Object.keys(store.attempts).filter((id) => store.attempts[id].lastCorrect === false);
+
+  // ---------- state ----------
+  let setup = { subjects: Object.keys(SUBJECTS), mode: "practice", count: 10, minutesPerItem: 3, missedOnly: false };
+  let quiz = null;
+  let timerId = null;
+
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+  // ---------- views ----------
+  function renderHome() {
+    stopTimer();
+    const counts = {};
+    QUESTIONS.forEach((q) => { counts[q.subject] = (counts[q.subject] || 0) + 1; });
+    const missed = missedIds().length;
+
+    app.innerHTML = `
+      <h2>Start a review session</h2>
+      <p class="sub">${QUESTIONS.length} questions across the three CE board exam subjects.</p>
+
+      <div class="grid">
+        ${Object.entries(SUBJECTS).map(([code, name]) => `
+          <button class="card subject ${setup.subjects.includes(code) ? "sel" : ""}" data-subj="${code}">
+            <div class="code">${code}</div>
+            <div>${esc(name)}</div>
+            <div class="count">${counts[code] || 0} questions</div>
+          </button>`).join("")}
+      </div>
+
+      <div class="card">
+        <label class="row">Mode
+          <select id="mode">
+            <option value="practice" ${setup.mode === "practice" ? "selected" : ""}>Practice: see the answer after each item</option>
+            <option value="exam" ${setup.mode === "exam" ? "selected" : ""}>Mock exam: timed, answers at the end</option>
+          </select>
+        </label>
+        <label class="row">Number of items
+          <input id="count" type="number" min="1" max="${QUESTIONS.length}" value="${setup.count}" />
+        </label>
+        <label class="row" id="timeRow" ${setup.mode === "exam" ? "" : "hidden"}>Minutes per item
+          <input id="mpi" type="number" min="1" max="10" value="${setup.minutesPerItem}" />
+        </label>
+        <label class="row">
+          <input id="missedOnly" type="checkbox" ${setup.missedOnly ? "checked" : ""} ${missed ? "" : "disabled"} />
+          Only items I got wrong last time <span class="muted">(${missed})</span>
+        </label>
+        <div class="actions">
+          <button class="btn" id="start">Start</button>
+        </div>
+      </div>`;
+
+    app.querySelectorAll("[data-subj]").forEach((el) => el.addEventListener("click", () => {
+      const c = el.dataset.subj;
+      setup.subjects = setup.subjects.includes(c) ? setup.subjects.filter((x) => x !== c) : [...setup.subjects, c];
+      renderHome();
+    }));
+    app.querySelector("#mode").addEventListener("change", (e) => { setup.mode = e.target.value; renderHome(); });
+    app.querySelector("#count").addEventListener("change", (e) => { setup.count = Math.max(1, parseInt(e.target.value, 10) || 1); });
+    app.querySelector("#mpi").addEventListener("change", (e) => { setup.minutesPerItem = Math.max(1, parseInt(e.target.value, 10) || 1); });
+    app.querySelector("#missedOnly").addEventListener("change", (e) => { setup.missedOnly = e.target.checked; });
+    app.querySelector("#start").addEventListener("click", startQuiz);
+  }
+
+  function startQuiz() {
+    let pool = QUESTIONS.filter((q) => setup.subjects.includes(q.subject));
+    if (setup.missedOnly) {
+      const m = new Set(missedIds());
+      pool = pool.filter((q) => m.has(q.id));
+    }
+    if (!pool.length) { alertBox("No questions match. Pick at least one subject."); return; }
+
+    const items = shuffle(pool).slice(0, setup.count).map((q) => {
+      const order = shuffle(q.choices.map((_, i) => i));
+      return { q, order, picked: null };
+    });
+    quiz = {
+      mode: setup.mode, items, i: 0, revealed: false,
+      secondsLeft: setup.mode === "exam" ? items.length * setup.minutesPerItem * 60 : null,
+      startedAt: Date.now(),
+    };
+    if (quiz.mode === "exam") {
+      timerId = setInterval(() => {
+        quiz.secondsLeft--;
+        const t = document.querySelector(".timer");
+        if (t) { t.textContent = fmtTime(Math.max(0, quiz.secondsLeft)); t.classList.toggle("low", quiz.secondsLeft < 60); }
+        if (quiz.secondsLeft <= 0) finishQuiz();
+      }, 1000);
+    }
+    renderQuestion();
+  }
+
+  function alertBox(msg) {
+    const p = document.createElement("p");
+    p.className = "card no";
+    p.textContent = msg;
+    app.prepend(p);
+  }
+
+  function renderQuestion() {
+    const it = quiz.items[quiz.i];
+    const n = quiz.items.length;
+    const reveal = quiz.mode === "practice" && quiz.revealed;
+
+    app.innerHTML = `
+      <div class="progress"><div style="width:${pct(quiz.i, n)}%"></div></div>
+      <div class="card">
+        <div class="qhead">
+          <span>Item ${quiz.i + 1} of ${n} · <span class="tag">${it.q.subject}</span> <span class="tag">${esc(it.q.topic)}</span></span>
+          ${quiz.mode === "exam" ? `<span class="timer">${fmtTime(quiz.secondsLeft)}</span>` : ""}
+        </div>
+        <p class="stem">${esc(it.q.q)}</p>
+        ${it.order.map((ci, pos) => {
+          let cls = "choice";
+          if (reveal) {
+            if (ci === it.q.answer) cls += " right";
+            else if (ci === it.picked) cls += " wrong";
+          } else if (ci === it.picked) cls += " picked";
+          return `<button class="${cls}" data-ci="${ci}" ${reveal ? "disabled" : ""}><span class="key">${LETTERS[pos]}.</span>${esc(it.q.choices[ci])}</button>`;
+        }).join("")}
+        ${reveal ? `<div class="solution"><strong>${it.picked === it.q.answer ? "Correct." : "Not quite."}</strong> ${esc(it.q.solution)}</div>` : ""}
+        <div class="actions">
+          ${quiz.i > 0 && quiz.mode === "exam" ? `<button class="btn ghost" id="prev">Previous</button>` : ""}
+          ${quiz.mode === "practice" && !reveal ? `<button class="btn" id="check" ${it.picked === null ? "disabled" : ""}>Check answer</button>` : ""}
+          ${quiz.mode === "exam" || reveal ? `<button class="btn" id="next">${quiz.i === n - 1 ? "Finish" : "Next"}</button>` : ""}
+          <button class="btn ghost" id="quit">End session</button>
+        </div>
+      </div>`;
+
+    app.querySelectorAll("[data-ci]").forEach((el) => el.addEventListener("click", () => {
+      it.picked = parseInt(el.dataset.ci, 10);
+      renderQuestion();
+    }));
+    const on = (id, fn) => { const el = app.querySelector(id); if (el) el.addEventListener("click", fn); };
+    on("#check", () => { quiz.revealed = true; renderQuestion(); });
+    on("#next", () => {
+      if (quiz.i === n - 1) return finishQuiz();
+      quiz.i++; quiz.revealed = false; renderQuestion();
+    });
+    on("#prev", () => { quiz.i--; renderQuestion(); });
+    on("#quit", finishQuiz);
+  }
+
+  function finishQuiz() {
+    stopTimer();
+    if (!quiz) return renderHome();
+    const answered = quiz.items.filter((it) => it.picked !== null || quiz.mode === "exam");
+    let correct = 0;
+    answered.forEach((it) => {
+      const ok = it.picked === it.q.answer;
+      if (ok) correct++;
+      const a = store.attempts[it.q.id] || { seen: 0, correct: 0 };
+      a.seen++; if (ok) a.correct++;
+      a.lastCorrect = ok;
+      store.attempts[it.q.id] = a;
+    });
+    const total = quiz.mode === "exam" ? quiz.items.length : answered.length;
+    if (total) {
+      store.sessions.unshift({
+        date: new Date().toISOString(), mode: quiz.mode,
+        subjects: [...new Set(quiz.items.map((it) => it.q.subject))], correct, total,
+        minutes: Math.round((Date.now() - quiz.startedAt) / 60000),
+      });
+      store.sessions = store.sessions.slice(0, 50);
+      save();
+    }
+    renderResults(answered, correct, total);
+    quiz = null;
+  }
+
+  function renderResults(items, correct, total) {
+    const score = pct(correct, total);
+    const passed = score >= PASSING;
+    app.innerHTML = `
+      <div class="card">
+        <h2>Session result</h2>
+        <div class="score ${passed ? "pass" : "fail"}">${score}%</div>
+        <p class="muted">${correct} of ${total} correct · passing mark is ${PASSING}%</p>
+        <div class="actions">
+          <button class="btn" id="again">New session</button>
+          <button class="btn ghost" id="stats">See progress</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Review</h2>
+        ${items.length ? items.map((it, k) => {
+          const ok = it.picked === it.q.answer;
+          return `<div class="review-item">
+            <div><span class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"}</span> <strong>${k + 1}.</strong> ${esc(it.q.q)}</div>
+            <div class="muted">Your answer: ${it.picked === null ? "none" : esc(it.q.choices[it.picked])} · Correct: ${esc(it.q.choices[it.q.answer])}</div>
+            <div class="solution">${esc(it.q.solution)}</div>
+          </div>`;
+        }).join("") : `<p class="muted">No items answered.</p>`}
+      </div>`;
+    app.querySelector("#again").addEventListener("click", renderHome);
+    app.querySelector("#stats").addEventListener("click", renderStats);
+  }
+
+  function renderStats() {
+    stopTimer();
+    const bySubj = {};
+    QUESTIONS.forEach((q) => {
+      const s = (bySubj[q.subject] = bySubj[q.subject] || { total: 0, seen: 0, attempts: 0, correct: 0 });
+      s.total++;
+      const a = store.attempts[q.id];
+      if (a) { s.seen++; s.attempts += a.seen; s.correct += a.correct; }
+    });
+    const byTopic = {};
+    QUESTIONS.forEach((q) => {
+      const a = store.attempts[q.id];
+      if (!a) return;
+      const t = (byTopic[q.topic] = byTopic[q.topic] || { attempts: 0, correct: 0 });
+      t.attempts += a.seen; t.correct += a.correct;
+    });
+    const weak = Object.entries(byTopic).sort((x, y) => pct(x[1].correct, x[1].attempts) - pct(y[1].correct, y[1].attempts)).slice(0, 5);
+
+    app.innerHTML = `
+      <div class="card">
+        <h2>Progress by subject</h2>
+        <table>
+          <tr><th>Subject</th><th>Covered</th><th>Accuracy</th></tr>
+          ${Object.keys(SUBJECTS).map((c) => {
+            const s = bySubj[c] || { total: 0, seen: 0, attempts: 0, correct: 0 };
+            return `<tr><td>${c}</td><td>${s.seen}/${s.total}</td><td>${s.attempts ? pct(s.correct, s.attempts) + "%" : "–"}</td></tr>`;
+          }).join("")}
+        </table>
+      </div>
+      <div class="card">
+        <h2>Topics to work on</h2>
+        ${weak.length ? `<table><tr><th>Topic</th><th>Accuracy</th></tr>${weak.map(([t, v]) => `<tr><td>${esc(t)}</td><td>${pct(v.correct, v.attempts)}%</td></tr>`).join("")}</table>` : `<p class="muted">Answer some questions first.</p>`}
+      </div>
+      <div class="card">
+        <h2>Recent sessions</h2>
+        ${store.sessions.length ? `<table><tr><th>Date</th><th>Mode</th><th>Subjects</th><th>Score</th></tr>
+          ${store.sessions.slice(0, 10).map((s) => `<tr><td>${new Date(s.date).toLocaleDateString()}</td><td>${s.mode}</td><td>${s.subjects.join(", ")}</td><td class="${pct(s.correct, s.total) >= PASSING ? "ok" : "no"}">${s.correct}/${s.total}</td></tr>`).join("")}
+        </table>` : `<p class="muted">No sessions yet.</p>`}
+        <div class="actions"><button class="btn ghost" id="reset">Reset progress</button></div>
+      </div>`;
+    app.querySelector("#reset").addEventListener("click", (e) => {
+      if (e.target.dataset.confirm) {
+        store = { attempts: {}, sessions: [] }; save(); renderStats();
+      } else {
+        e.target.dataset.confirm = "1"; e.target.textContent = "Click again to erase all progress";
+      }
+    });
+  }
+
+  // ---------- nav ----------
+  document.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => {
+    if (quiz && !confirmLeave()) return;
+    quiz = null;
+    (el.dataset.go === "stats" ? renderStats : renderHome)();
+  }));
+  function confirmLeave() { stopTimer(); return true; }
+
+  renderHome();
+})();
