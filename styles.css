@@ -112,3 +112,6 @@ th { color: var(--muted); font-weight: 600; font-size: 14px; }
   .actions .btn { flex: 1 1 auto; }
   th, td { padding: 6px 4px; font-size: 14px; }
 }
+.filebtn { display: inline-block; margin: 6px 0 8px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.row-between a { overflow-wrap: anywhere; }

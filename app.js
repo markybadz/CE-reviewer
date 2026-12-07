@@ -290,7 +290,8 @@
     app.innerHTML = `
       <h2>References</h2>
       <p class="sub">${refs.length} past board exams and reference books used as sources for the question bank.
-        ${withFiles ? "Tap one to open the PDF." : "The PDFs themselves are kept privately and are not part of this online app."}</p>
+        ${withFiles ? "Tap one to open the PDF." : "The PDFs themselves are not part of this online app. Add your own copies below to read them here."}</p>
+      <div class="card"><h3 class="grp">My PDFs on this phone</h3><div id="mypdfs"></div></div>
       ${order.map((k) => `
         <div class="card">
           <h3 class="grp">${esc(k)}</h3>
@@ -300,6 +301,55 @@
               <div class="muted small">${r.subjects.map((s) => `<span class="tag">${s}</span>`).join(" ")} · ${r.pages} pages</div>
             </div>`).join("")}
         </div>`).join("")}`;
+    renderMyPdfs(app.querySelector("#mypdfs"));
+  }
+
+  // ---------- My PDFs: files the user loads from their own phone, kept in IndexedDB on that device ----------
+  const DB_NAME = "ce-reviewer-files";
+  function db() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("pdfs", { keyPath: "name" });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  async function tx(mode, fn) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const t = d.transaction("pdfs", mode);
+      const out = fn(t.objectStore("pdfs"));
+      t.oncomplete = () => res(out && out.result !== undefined ? out.result : undefined);
+      t.onerror = () => rej(t.error);
+    });
+  }
+  const listPdfs = () => tx("readonly", (s) => s.getAll());
+  const putPdf = (name, blob) => tx("readwrite", (s) => s.put({ name, blob, size: blob.size, added: Date.now() }));
+  const delPdf = (name) => tx("readwrite", (s) => s.delete(name));
+
+  async function renderMyPdfs(box) {
+    let files = [];
+    try { files = await listPdfs(); } catch (_) { box.innerHTML = `<p class="muted">This browser can't store files.</p>`; return; }
+    box.innerHTML = `
+      <p class="muted small">Load your own reviewer PDFs from this phone. They stay on this device only and are never uploaded.</p>
+      <label class="btn ghost filebtn">Add PDFs from this phone<input type="file" id="pdfIn" accept="application/pdf" multiple hidden /></label>
+      ${files.length ? files.sort((a, b) => a.name.localeCompare(b.name)).map((f) => `
+        <div class="ref row-between">
+          <a href="#" data-open="${esc(f.name)}">${esc(f.name)}</a>
+          <span class="muted small">${(f.size / 1048576).toFixed(1)} MB <button class="link" data-del="${esc(f.name)}">Remove</button></span>
+        </div>`).join("") : `<p class="muted">No PDFs added yet.</p>`}`;
+    box.querySelector("#pdfIn").addEventListener("change", async (e) => {
+      for (const f of e.target.files) await putPdf(f.name, f);
+      renderMyPdfs(box);
+    });
+    box.querySelectorAll("[data-open]").forEach((a) => a.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const f = (await listPdfs()).find((x) => x.name === a.dataset.open);
+      if (f) window.open(URL.createObjectURL(f.blob), "_blank");
+    }));
+    box.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
+      await delPdf(b.dataset.del); renderMyPdfs(box);
+    }));
   }
 
   // ---------- nav ----------
