@@ -240,3 +240,4 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .donate-num { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 18px; margin-bottom: 4px; }
 .small-btn { padding: 6px 12px; min-height: 36px; font-size: 14px; }
 .donate { text-align: center; } .donate .donate-num { justify-content: center; }
+.donate-thanks { border-left: 4px solid var(--accent); font-size: 16px; line-height: 1.5; }

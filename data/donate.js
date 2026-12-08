@@ -2,7 +2,8 @@
 // Fill in the details below; anything left empty is simply not shown.
 // To add a QR code, put the image in assets/donate/ (e.g. assets/donate/gcash-qr.png) and set qr to its path.
 self.DONATE = {
-  message: "This reviewer is free to use. If it helped you, you can buy me a coffee. Thank you and good luck on the board exam!",
+  message: "Hi, future engineer! I made this reviewer so every CE board taker can practice for free. If it helped you, you can support it by buying me a coffee. It keeps the app running and helps me add more questions.",
+  thanks: "Salamat sa kape! ☕ Every coffee, big or small, means a lot and goes straight into making this reviewer better. Thank you for your support, and laban lang! See you on the list of new Civil Engineers. 💙",
   wallets: [
     { name: "InstaPay QR", qr: "assets/donate/instapay-qr.png", accountName: "MA*K AN***O B.",
       note: "Scan with GCash, Maya or any bank app that supports InstaPay / QR Ph, then type any amount. Mobile no. +63 977 323 ••••. Transfer fees may apply." },
@@ -40,6 +41,7 @@ self.DONATE = {
           ${w.qr ? `<a class="btn ghost small-btn" href="${esc(w.qr)}" download>Save QR image</a>` : ""}
         </div>`).join("")}
       ${links.length ? `<div class="actions">${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || "Donate")}</a>`).join("")}</div>` : ""}
+      ${D.thanks ? `<div class="card donate-thanks">${esc(D.thanks)}</div>` : ""}
       <p class="muted small" style="margin-top:18px">Donations are optional and don't unlock anything. Every feature you have now stays free.</p>`;
     app.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
       const num = wallets[+b.dataset.copy].number.replace(/\s+/g, "");
