@@ -13,6 +13,12 @@ A practice app for the Philippine Civil Engineering licensure exam. It covers th
 - **Retry missed items**: run a session with only the questions you got wrong last time.
 - **Progress page**: coverage and accuracy per subject, weakest topics, and recent session scores. Progress is saved in the browser (localStorage).
 
+## All-free mode (current)
+
+The app is free for everyone right now: GitHub Pages serves the repo itself (https://markybadz.github.io/CE-reviewer/), where `config.js` has `FULL_BUILD = true`, so every question, mock exams and Hard mode are open and there is no Unlock button. The Android APK carries everything too and is published to GitHub Releases. The Donate screen stays.
+
+To start selling later: set the repo variable `PAID_MODE` to `true`, then follow "Free and full versions" and "Deploying" below (Cloudflare secrets, then make the repo private). All the paid-mode code stays in the repo.
+
 ## Free and full versions
 
 The public site and the Android APK carry only the **free set** (about 100 fixed questions plus 12 easy random-number sets, see `FREE_FIXED` and `FREE_TEMPLATES` in `tools/build.mjs`). Everything else (the full bank, mock exams, Hard mode and Hard weekly challenges) unlocks with a code:

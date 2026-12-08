@@ -11,11 +11,15 @@
   // The website talks to its own server; the Android app uses the site address from config.js.
   const SITE = IS_APK ? (self.SITE_URL || "") : "";
   const API = SITE + "/api";
-  const APK_URL = (self.SITE_URL || ".") + "/install/CE-Reviewer.apk";
+  // All-free mode (no SITE_URL): the APK lives in GitHub Releases. Paid mode: on the Cloudflare site.
+  const RELEASES_API = "https://api.github.com/repos/markybadz/CE-reviewer/releases/latest";
+  const APK_URL = self.SITE_URL ? self.SITE_URL + "/install/CE-Reviewer.apk" : "https://github.com/markybadz/CE-reviewer/releases/latest/download/CE-Reviewer.apk";
   // Full version: unlocked on this phone (data/pro-loader.js) or running from the repo with every question.
   const PRO = window.PRO || { active: true, full: true };
   const isPro = () => PRO.active;
   const LOCK = "🔒";
+  // Everything unlocked (all-free build): no Unlock button in the menu.
+  if (PRO.full) { const nu = document.getElementById("navUnlock"); if (nu) nu.remove(); }
 
   // ---------- storage ----------
   function load() {
@@ -920,8 +924,11 @@
   }
   // The Android app checks the website's version.js and offers the new APK from the site.
   async function checkApkUpdate() {
-    if (!self.SITE_URL) return;
-    const v = await latestWebVersion();
+    let v = null;
+    if (self.SITE_URL) v = await latestWebVersion();
+    else {
+      try { const r = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } }); if (r.ok) v = (await r.json()).tag_name; } catch (_) { /* offline */ }
+    }
     if (v && newer(v, APP_VERSION)) {
       showUpdate(`Update available: v${esc(v)} (you have v${APP_VERSION}).`, "Download", () => window.open(APK_URL, "_blank"));
     }

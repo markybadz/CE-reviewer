@@ -92,6 +92,10 @@ self.PRICE_TEXT = ${JSON.stringify(env("PRICE_TEXT"))};
 self.PRO_COUNTS = ${JSON.stringify(counts)};
 `);
 
+// The install page links the APK on this site (all-free mode links GitHub Releases instead).
+const inst = path.join(DIST, "install/index.html");
+if (fs.existsSync(inst)) fs.writeFileSync(inst, fs.readFileSync(inst, "utf8").replace(/https:\/\/github\.com\/markybadz\/CE-reviewer\/releases\/latest\/download\/CE-Reviewer\.apk/g, "CE-Reviewer.apk"));
+
 // The iPhone profile opens the site, so point it at the live address.
 const mc = path.join(DIST, "install/CE-Reviewer-iOS.mobileconfig");
 if (env("SITE_URL") && fs.existsSync(mc)) {
