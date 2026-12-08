@@ -1,5 +1,11 @@
 name: Build and deploy
 
+# Two modes, chosen by the repo variable PAID_MODE:
+#   not set (default) = ALL FREE: the repo itself is the website (GitHub Pages from main), every question is
+#     unlocked, and the APK (also with every question) is published to GitHub Releases. No Cloudflare needed.
+#   PAID_MODE = true  = FREE + PAID: the steps below build the free site and paid bundle and publish them to
+#     Cloudflare Pages (see README > Free and full versions). The repo must then be private.
+
 # On every push to main: build the free site and the paid bundle (tools/build.mjs), build the Android
 # APK from the free site, then publish everything to Cloudflare Pages. The paid questions only ever
 # reach Cloudflare inside the /api/pro function, never as a public file.
@@ -18,7 +24,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # publishing the APK as a GitHub release
 
 concurrency:
   group: deploy
@@ -28,6 +34,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
+      PAID_MODE: ${{ vars.PAID_MODE == 'true' }}
       SITE_URL: ${{ vars.SITE_URL }}
       BUY_GUMROAD_URL: ${{ vars.BUY_GUMROAD_URL }}
       BUY_FACEBOOK_URL: ${{ vars.BUY_FACEBOOK_URL }}
@@ -49,6 +56,7 @@ jobs:
         run: ls "$ANDROID_HOME/build-tools" | sort -V | tail -3
 
       - name: Set up Cloudflare (project, KV storage, server secrets)
+        if: env.PAID_MODE == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -72,8 +80,8 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Copy the free site into www/
-        run: npm run build:web
+      - name: Copy the app into www/ (free site in paid mode, everything in all-free mode)
+        run: if [ "$PAID_MODE" = "true" ]; then npm run build:web; else npm run build:web:full; fi
 
       - name: Create Android project
         run: |
@@ -114,7 +122,7 @@ jobs:
           "$ANDROID_HOME/build-tools/$BT/apksigner" sign --ks app/release.jks --ks-key-alias cereviewer \
             --ks-pass "pass:$STORE_PASS" --key-pass "pass:$STORE_PASS" --out ../CE-Reviewer.apk aligned.apk
           "$ANDROID_HOME/build-tools/$BT/apksigner" verify ../CE-Reviewer.apk
-          cp ../CE-Reviewer.apk ../dist/install/CE-Reviewer.apk
+          if [ "$PAID_MODE" = "true" ]; then cp ../CE-Reviewer.apk ../dist/install/CE-Reviewer.apk; fi
 
       - uses: actions/upload-artifact@v7
         with:
@@ -122,6 +130,7 @@ jobs:
           path: CE-Reviewer.apk
 
       - name: Publish to Cloudflare Pages
+        if: env.PAID_MODE == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -132,3 +141,18 @@ jobs:
           fi
           # Deploys dist/ as static files plus functions/ (the unlock server, with the paid bundle inside).
           npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT" --branch=main --commit-dirty=true
+
+      - name: Publish APK as GitHub release v${{ env.VERSION }} (all-free mode)
+        if: env.PAID_MODE != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Same version rebuilt (new questions without a version bump): replace the files.
+            gh release upload "$TAG" CE-Reviewer.apk install/CE-Reviewer-iOS.mobileconfig --clobber
+          else
+            gh release create "$TAG" CE-Reviewer.apk install/CE-Reviewer-iOS.mobileconfig --latest \
+              --title "CE Reviewer ${TAG}" \
+              --notes "Android: download CE-Reviewer.apk, open it and allow installing from this source. iPhone/iPad: open CE-Reviewer-iOS.mobileconfig in Safari, then Settings > Profile Downloaded > Install. Install page: https://markybadz.github.io/CE-reviewer/install/ . Build ${GITHUB_RUN_NUMBER}."
+          fi
