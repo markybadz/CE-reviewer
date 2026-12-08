@@ -22,13 +22,15 @@ The public site and the Android APK carry only the **free set** (about 100 fixed
 
 How it is protected: `tools/build.mjs` writes the free site to `dist/` and the paid questions into `build/pro-bundle.mjs`, which only the Cloudflare Pages Function `functions/api/pro.js` imports. A phone gets it after `/api/unlock` accepts its code and keeps it for offline use. Each code works on `MAX_DEVICES` phones (default 3); the seller page can check, move (clear phones) or turn off a code. The repo itself must stay **private**, because it holds every question.
 
-Server settings (Cloudflare Pages project > Settings): secrets `CODE_SECRET`, `ADMIN_PASSWORD`, optional `GUMROAD_PRODUCT_ID`, `MAX_DEVICES`; KV binding `UNLOCKS`. The server code is in `server/lib.js` and `functions/api/`.
+Server settings (set by the deploy workflow, see below): secrets `CODE_SECRET`, `ADMIN_PASSWORD`, optional `GUMROAD_PRODUCT_ID`, `MAX_DEVICES`; KV binding `UNLOCKS`. The server code is in `server/lib.js` and `functions/api/`.
 
 ## Deploying
 
 Every push to `main` runs `.github/workflows/deploy.yml`: build the free site and paid bundle, test the unlock server, build the Android APK from the free site, and publish all of it to Cloudflare Pages (APK at `<site>/install/CE-Reviewer.apk`).
 
-GitHub repo settings it needs: secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`; variables `SITE_URL` (the pages.dev address), optional `BUY_GUMROAD_URL`, `BUY_FACEBOOK_URL`, `PRICE_TEXT`, `CF_PAGES_PROJECT`.
+GitHub repo settings it needs: secrets `CLOUDFLARE_API_TOKEN` (permissions: Account > Cloudflare Pages > Edit and Account > Workers KV Storage > Edit), `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_PASSWORD`, `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`. Optional variables: `BUY_GUMROAD_URL`, `BUY_FACEBOOK_URL`, `PRICE_TEXT`, `GUMROAD_PRODUCT_ID`, `MAX_DEVICES`, `SITE_URL` (only for a custom domain), `CF_PAGES_PROJECT`.
+
+Nothing has to be set up in the Cloudflare dashboard: `tools/cloudflare-setup.mjs` (run by the workflow) creates the Pages project, the `ce-unlocks` KV namespace bound as `UNLOCKS`, and the server secrets (`CODE_SECRET` is made once at random and never changed; `ADMIN_PASSWORD` and `GUMROAD_PRODUCT_ID` are copied from GitHub on every deploy). The run summary shows the site address.
 
 To ship an update, bump `version.js` and push to `main`. Open websites show "A new version is ready", and the Android app compares its version with the site's `version.js` and offers the new APK. Unlocked phones fetch new paid questions once a day.
 

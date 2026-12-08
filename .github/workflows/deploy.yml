@@ -5,9 +5,11 @@ name: Build and deploy
 # reach Cloudflare inside the /api/pro function, never as a public file.
 #
 # Needs (GitHub repo > Settings > Secrets and variables > Actions):
-#   secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD
-#   variables: SITE_URL (e.g. https://ce-reviewer.pages.dev), optional BUY_GUMROAD_URL, BUY_FACEBOOK_URL,
-#              PRICE_TEXT, CF_PAGES_PROJECT (default ce-reviewer)
+#   secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ADMIN_PASSWORD, ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD
+#   variables (all optional): BUY_GUMROAD_URL, BUY_FACEBOOK_URL, PRICE_TEXT, GUMROAD_PRODUCT_ID, MAX_DEVICES,
+#              SITE_URL (only for a custom domain; the pages.dev address is found automatically),
+#              CF_PAGES_PROJECT (default ce-reviewer)
+# tools/cloudflare-setup.mjs creates the Pages project, the KV namespace and the server secrets itself.
 
 on:
   push:
@@ -45,6 +47,21 @@ jobs:
       # The ubuntu-latest runner ships with the Android SDK (ANDROID_HOME), so no setup action is needed.
       - name: Check Android SDK
         run: ls "$ANDROID_HOME/build-tools" | sort -V | tail -3
+
+      - name: Set up Cloudflare (project, KV storage, server secrets)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          GUMROAD_PRODUCT_ID: ${{ vars.GUMROAD_PRODUCT_ID }}
+          MAX_DEVICES: ${{ vars.MAX_DEVICES }}
+          PROJECT: ${{ vars.CF_PAGES_PROJECT || 'ce-reviewer' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set, so nothing will be published. See README > Deploying."
+            exit 0
+          fi
+          node tools/cloudflare-setup.mjs
 
       - name: Build free site and paid bundle
         run: node tools/build.mjs
@@ -111,11 +128,7 @@ jobs:
           PROJECT: ${{ vars.CF_PAGES_PROJECT || 'ce-reviewer' }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::warning::Cloudflare secrets are not set, so nothing was published. See README > Selling the app."
             exit 0
           fi
-          [ -n "$SITE_URL" ] || echo "::warning::Repo variable SITE_URL is not set yet. The Android app can't unlock until it is (see README)."
-          # First run only: create the Pages project (an error here just means it already exists).
-          npx --yes wrangler@4 pages project create "$PROJECT" --production-branch=main || true
           # Deploys dist/ as static files plus functions/ (the unlock server, with the paid bundle inside).
           npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT" --branch=main --commit-dirty=true
