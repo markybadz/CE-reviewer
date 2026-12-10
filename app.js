@@ -946,7 +946,7 @@
     if (!STORE) checkApkUpdate();
   } else if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js").then((reg) => {
-      const offer = (w) => showUpdate("A new version of CE Reviewer is ready.", "Refresh", () => w.postMessage("skipWaiting"));
+      const offer = (w) => showUpdate("A new version of Inhinyero is ready.", "Refresh", () => w.postMessage("skipWaiting"));
       if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
       reg.addEventListener("updatefound", () => {
         const w = reg.installing;
@@ -975,7 +975,7 @@
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     installEvt = e;
-    showInstall("Install CE Reviewer on this phone. It works offline.", async () => {
+    showInstall("Install Inhinyero on this phone. It works offline.", async () => {
       installEvt.prompt();
       await installEvt.userChoice;
       installEvt = null;
