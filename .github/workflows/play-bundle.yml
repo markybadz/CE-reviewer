@@ -66,6 +66,8 @@ jobs:
           chmod +x gradlew
           ./gradlew bundleRelease --no-daemon
           cp app/build/outputs/bundle/release/app-release.aab "../CE-Reviewer-${VERSION}.aab"
+          # Deobfuscation file for Play Console (App bundle explorer > Downloads), so crash reports are readable.
+          cp app/build/outputs/mapping/release/mapping.txt "../CE-Reviewer-${VERSION}-mapping.txt"
 
       - name: Sign bundle with the upload key
         env:
@@ -86,7 +88,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: CE-Reviewer-play-bundle
-          path: CE-Reviewer-*.aab
+          path: |
+            CE-Reviewer-*.aab
+            CE-Reviewer-*-mapping.txt
 
       - name: Attach to draft release play-v${{ env.VERSION }}
         env:
@@ -96,6 +100,6 @@ jobs:
           # Replace an earlier draft of the same version.
           gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id" |
             while read -r id; do gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id"; done
-          gh release create "$TAG" CE-Reviewer-*.aab --draft --target "$GITHUB_SHA" \
+          gh release create "$TAG" CE-Reviewer-*.aab CE-Reviewer-*-mapping.txt --draft --target "$GITHUB_SHA" \
             --title "Google Play bundle v${VERSION}" \
             --notes "Upload this .aab in Play Console > Test and release. Built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}, run ${GITHUB_RUN_NUMBER}."
