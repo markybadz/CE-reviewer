@@ -1,6 +1,6 @@
 {
-  "name": "CE Board Exam Reviewer",
-  "short_name": "CE Reviewer",
+  "name": "Inhinyero: CE Board Reviewer",
+  "short_name": "Inhinyero",
   "description": "Practice questions and mock exams for the Philippine CE licensure exam.",
   "start_url": "./",
   "scope": "./",
