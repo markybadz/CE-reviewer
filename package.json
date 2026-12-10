@@ -5,9 +5,10 @@
   "description": "CE Board Exam Reviewer: Android wrapper build (Capacitor)",
   "scripts": {
     "build:web": "rm -rf www && cp -r dist www && rm -rf www/admin www/_headers",
-    "build:web:full": "rm -rf www && mkdir -p www && cp -r index.html app.js styles.css sw.js version.js config.js manifest.webmanifest data icons install assets www/",
+    "build:web:full": "rm -rf www && mkdir -p www && cp -r index.html app.js styles.css sw.js version.js config.js manifest.webmanifest data icons install assets privacy www/",
     "build": "node tools/build.mjs",
-    "test:server": "node tools/test-server.mjs \"$PWD\""
+    "test:server": "node tools/test-server.mjs \"$PWD\"",
+    "build:web:play": "rm -rf www && mkdir -p www && cp -r index.html app.js styles.css sw.js version.js config.js manifest.webmanifest data icons assets privacy www/ && rm -rf www/assets/donate && sed -i 's/STORE_BUILD = false/STORE_BUILD = true/' www/config.js"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

@@ -88,6 +88,8 @@ jobs:
           npx cap add android
           npx capacitor-assets generate --android
           npx cap sync android
+          # Minimum Android 7.0 (API 24) so older phones can install it (Capacitor's default is 8.0 / API 26).
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/variables.gradle
 
       - name: Set version from version.js
         run: |

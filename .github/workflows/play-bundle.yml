@@ -1,0 +1,101 @@
+name: Google Play bundle
+
+# Builds the Android App Bundle (.aab) for Google Play from the all-free app, in its Play form:
+# no Donate screen (Play's payments policy) and no "download the new APK" check (Play updates the app).
+#
+# versionCode comes from version.js: 2.3.0 -> 20300, so bump version.js before each Play upload.
+# The bundle is signed with the upload key in the repo secrets ANDROID_KEYSTORE_B64 + ANDROID_KEYSTORE_PASSWORD
+# (the same key as the APK). It is attached to a DRAFT release "play-v<version>", which only repo
+# collaborators can see, and kept as a workflow artifact.
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths-ignore: ["README.md", "play/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Copy the Play version of the app into www/
+        run: npm run build:web:play
+
+      - name: Create Android project
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android
+          npx cap sync android
+          # Minimum Android 7.0 (API 24) so older phones can install it (Capacitor's default is 8.0 / API 26).
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/variables.gradle
+          grep -E "targetSdkVersion|compileSdkVersion|minSdkVersion" android/variables.gradle
+
+      - name: Set version from version.js
+        run: |
+          VERSION=$(grep -oE 'APP_VERSION = "[^"]+"' version.js | cut -d'"' -f2)
+          IFS=. read -r MA MI PA <<< "$VERSION"
+          CODE=$((MA * 10000 + MI * 100 + PA))
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s/versionCode [0-9]*/versionCode ${CODE}/; s/versionName \"[^\"]*\"/versionName \"${VERSION}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Build bundle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab "../CE-Reviewer-${VERSION}.aab"
+
+      - name: Sign bundle with the upload key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASS" ]; then
+            echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD are not set, so the bundle is UNSIGNED. Sign it before uploading to Play."
+            mv "CE-Reviewer-${VERSION}.aab" "CE-Reviewer-${VERSION}-unsigned.aab"
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > upload.jks
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload.jks \
+            -storepass "$STORE_PASS" -keypass "$STORE_PASS" "CE-Reviewer-${VERSION}.aab" cereviewer
+          jarsigner -verify "CE-Reviewer-${VERSION}.aab" | tail -1
+          rm upload.jks
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CE-Reviewer-play-bundle
+          path: CE-Reviewer-*.aab
+
+      - name: Attach to draft release play-v${{ env.VERSION }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="play-v${VERSION}"
+          # Replace an earlier draft of the same version.
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id" |
+            while read -r id; do gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id"; done
+          gh release create "$TAG" CE-Reviewer-*.aab --draft --target "$GITHUB_SHA" \
+            --title "Google Play bundle v${VERSION}" \
+            --notes "Upload this .aab in Play Console > Test and release. Built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}, run ${GITHUB_RUN_NUMBER}."
