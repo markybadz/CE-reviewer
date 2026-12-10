@@ -20,6 +20,13 @@
   const LOCK = "🔒";
   // Everything unlocked (all-free build): no Unlock button in the menu.
   if (PRO.full) { const nu = document.getElementById("navUnlock"); if (nu) nu.remove(); }
+  // Google Play build: Play's payments policy does not allow outside payment links (the Donate QR),
+  // and Play installs updates itself, so both are left out of that build.
+  const STORE = !!self.STORE_BUILD;
+  if (STORE) {
+    document.querySelectorAll('[data-go="donate"]').forEach((el) => el.remove());
+    if (window.EXTRA_VIEWS) delete window.EXTRA_VIEWS.donate;
+  }
 
   // ---------- storage ----------
   function load() {
@@ -936,7 +943,7 @@
 
   refreshPro();
   if (IS_APK) {
-    checkApkUpdate();
+    if (!STORE) checkApkUpdate();
   } else if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js").then((reg) => {
       const offer = (w) => showUpdate("A new version of CE Reviewer is ready.", "Refresh", () => w.postMessage("skipWaiting"));
