@@ -5,6 +5,24 @@
   const SUBJECTS = window.SUBJECTS || {};
   const STORE_KEY = "ce-reviewer-v1";
   const PASSING = 70; // PRC passing general average, in percent
+  const MIN_SUBJECT = 50; // no subject may be rated below this
+  const WEIGHTS = { PSAD: 35, MSTE: 35, HGE: 30 }; // 2022 Tables of Specifications
+  // PRC rule: weighted average >= 70% AND no subject below 50%. A session that covers only some subjects
+  // is weighted over the subjects it contains.
+  function verdict(items) {
+    const by = {};
+    items.forEach((it) => {
+      const b = (by[it.q.subject] = by[it.q.subject] || { correct: 0, total: 0 });
+      b.total++;
+      if (it.picked === it.q.answer) b.correct++;
+    });
+    const subs = Object.keys(by);
+    let wsum = 0, acc = 0;
+    subs.forEach((k) => { const w = WEIGHTS[k] || 1; wsum += w; acc += w * (by[k].correct / by[k].total) * 100; });
+    const avg = wsum ? Math.round((acc / wsum) * 10) / 10 : 0;
+    const low = subs.length > 1 ? subs.filter((k) => (by[k].correct / by[k].total) * 100 < MIN_SUBJECT) : [];
+    return { by, avg, low, passed: avg >= PASSING && !low.length };
+  }
   const LETTERS = ["A", "B", "C", "D", "E"];
   const app = document.getElementById("app");
   const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -618,14 +636,18 @@
 
   function renderResults(items, correct, total, note) {
     const score = pct(correct, total);
-    const passed = score >= PASSING;
+    const v = verdict(items);
+    const passed = v.passed;
+    const multi = Object.keys(v.by).length > 1;
     const wrong = items.filter((it) => it.picked !== it.q.answer);
     window.scrollTo(0, 0);
     app.innerHTML = `
       <div class="card">
         <h2>Session result</h2>
-        <div class="score ${passed ? "pass" : "fail"}">${score}%</div>
-        <p class="muted">${correct} of ${total} correct · passing mark is ${PASSING}%</p>
+        <div class="score ${passed ? "pass" : "fail"}">${multi ? v.avg : score}%</div>
+        <p class="muted">${correct} of ${total} correct · passing: ${PASSING}% ${multi ? "weighted average with no subject below " + MIN_SUBJECT + "%" : "average"}</p>
+        ${multi ? `<table class="muted">${Object.keys(v.by).map((k) => `<tr><td>${esc(k)} (${WEIGHTS[k] || ""}%)</td><td>${v.by[k].correct}/${v.by[k].total}</td><td class="${pct(v.by[k].correct, v.by[k].total) >= MIN_SUBJECT ? "ok" : "no"}">${pct(v.by[k].correct, v.by[k].total)}%</td></tr>`).join("")}</table>
+        <p class="${passed ? "ok" : "no"}">${passed ? "Pass" : v.low.length ? "Not passed: " + v.low.join(", ") + " below " + MIN_SUBJECT + "%" : "Not passed: weighted average below " + PASSING + "%"}</p>` : ""}
         ${note ? `<p class="tag weekly-tag">🏆 ${esc(note)}</p>` : ""}
         <div class="actions">
           ${wrong.length ? `<button class="btn" id="retry">Retry the ${wrong.length} I missed</button>` : ""}

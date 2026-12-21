@@ -1,0 +1,18 @@
+name: Check questions
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ["data/**", "tools/check-questions.mjs"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the question bank
+        run: node tools/check-questions.mjs
