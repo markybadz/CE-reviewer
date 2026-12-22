@@ -7,6 +7,7 @@
     "build:web": "rm -rf www && cp -r dist www && rm -rf www/admin www/_headers",
     "build:web:full": "rm -rf www && mkdir -p www && cp -r index.html app.js styles.css sw.js version.js config.js manifest.webmanifest data icons install assets privacy www/",
     "build": "node tools/build.mjs",
+    "check:questions": "node tools/check-questions.mjs",
     "test:server": "node tools/test-server.mjs \"$PWD\"",
     "build:web:play": "rm -rf www && mkdir -p www && cp -r index.html app.js styles.css sw.js version.js config.js manifest.webmanifest data icons assets privacy www/ && rm -rf www/assets/donate && sed -i 's/STORE_BUILD = false/STORE_BUILD = true/' www/config.js"
   },
