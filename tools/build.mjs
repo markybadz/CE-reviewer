@@ -58,7 +58,7 @@ const proT = templates.filter((t) => !freeT.includes(t));
 for (const id of FREE_TEMPLATES) if (!templates.some((t) => t.id === id)) throw new Error("unknown free template " + id);
 
 // Templates are re-emitted from their own source text; helpers come from GEN.h at runtime.
-const HELPERS = "rnd, pickOne, f, unit, rad, deg, shuffle, num, text, PA, fact, PSAD, HGE, MS, SD, HY, GT";
+const HELPERS = "rnd, pickOne, f, unit, rad, deg, shuffle, num, text, PA, fact, PSAD, HGE, MS, SD, HY, GT, fig";
 const emitTemplates = (list) => `(function () {
   const { ${HELPERS} } = window.GEN.h;
   const add = window.GEN.add;

@@ -241,3 +241,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .small-btn { padding: 6px 12px; min-height: 36px; font-size: 14px; }
 .donate { text-align: center; } .donate .donate-num { justify-content: center; }
 .donate-thanks { border-left: 4px solid var(--accent); font-size: 16px; line-height: 1.5; }
+
+.fig { margin: 0 0 14px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); text-align: center; }
+.figsvg { width: 100%; max-width: 420px; height: auto; color: var(--ink); }
