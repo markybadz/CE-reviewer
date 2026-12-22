@@ -4,7 +4,7 @@
 // Helpers (rnd, num, f, ...) come from gen-engine.js. The public build keeps only the free templates
 // (tools/build.mjs); the rest are served to unlocked phones.
 (function () {
-  const { rnd, pickOne, f, unit, rad, deg, shuffle, num, text, PA, fact, PSAD, HGE, MS, SD, HY, GT } = window.GEN.h;
+  const { rnd, pickOne, f, unit, rad, deg, shuffle, num, text, PA, fact, PSAD, HGE, MS, SD, HY, GT, fig } = window.GEN.h;
   const add = window.GEN.add;
 
   // ---------------- MSTE: Mathematics & Economy ----------------
@@ -293,7 +293,8 @@
   });
   add("deflect", "PSAD", "Mechanics & Strength", "Deflection – Simple Beam", "PSAD 3.7", () => {
     const w = rnd(5, 40), L = rnd(4, 10, 0.5), I = rnd(100, 800, 10), E = 200, d = 5 * w * (L * 1000) ** 4 / (384 * E * 1000 * I * 1e6);
-    return { q: `A simply supported steel beam (E = 200 GPa, I = ${I} × 10⁶ mm⁴) spans ${L} m with ${w} kN/m. Find the midspan deflection.`,
+    return { fig: fig.beam({ L, supports: [{ x: 0, type: "pin" }, { x: L, type: "roller" }], udl: [{ x1: 0, x2: L, label: w + " kN/m" }], marks: [{ a: 0, b: L, label: L + " m" }] }),
+      q: `A simply supported steel beam (E = 200 GPa, I = ${I} × 10⁶ mm⁴) spans ${L} m with ${w} kN/m. Find the midspan deflection.`,
       ...num(d, [d / 5, d * 384 / (5 * 48) * 2 / 3, d * 8 / 5 * 384 / 384], 2, "mm"), solution: `δ = 5wL⁴/(384EI) = 5(${w})(${L * 1000})⁴/(384 × 200,000 × ${I}×10⁶) = ${f(d)} mm` };
   });
   add("torsion", "PSAD", "Mechanics & Strength", "Strength – Torsion", "PSAD 3.5", () => {
@@ -349,7 +350,8 @@
   });
   add("reaction", "PSAD", "Mechanics & Strength", "Statics – Beam Reactions", "PSAD 1.4.1", () => {
     const L = rnd(4, 12), P = rnd(10, 100, 5), a = rnd(1, L - 1), w = rnd(0, 20, 2), RL = (P * (L - a) + w * L * L / 2) / L;
-    return { q: `A ${L} m simply supported beam carries ${w ? `${w} kN/m over its full span and ` : ""}a ${P} kN point load ${a} m from the left support. Find the left reaction.`,
+    return { fig: fig.beam({ L, supports: [{ x: 0, type: "pin" }, { x: L, type: "roller" }], point: [{ x: a, label: P + " kN" }], udl: w ? [{ x1: 0, x2: L, label: w + " kN/m" }] : [], marks: [{ a: 0, b: a, label: a + " m" }, { a: 0, b: L, label: L + " m" }] }),
+      q: `A ${L} m simply supported beam carries ${w ? `${w} kN/m over its full span and ` : ""}a ${P} kN point load ${a} m from the left support. Find the left reaction.`,
       ...num(RL, [(P * a + w * L * L / 2) / L, P / 2 + w * L / 2, P * (L - a) / L + w * L], 2, "kN"),
       solution: `ΣM_right = 0: R_L(${L}) = ${P}(${L - a})${w ? ` + ${w}(${L})(${L / 2})` : ""} → R_L = ${f(RL)} kN` };
   });
@@ -357,31 +359,36 @@
   // ================= Batch 2: more structural, hydro and geotech (mostly Medium/Hard) =================
   add("propped", PSAD, MS, "Indeterminate Beams", "PSAD 3.8", () => {
     const w = rnd(10, 40), L = rnd(4, 10, 0.5), R = 3 * w * L / 8, Mpos = 9 * w * L * L / 128, Mneg = w * L * L / 8;
-    return { q: `A propped cantilever (fixed at A, simply supported at B) spans ${L} m with ${w} kN/m. Find the maximum positive moment.`,
+    return { fig: fig.beam({ L, supports: [{ x: 0, type: "fixed" }, { x: L, type: "roller" }], udl: [{ x1: 0, x2: L, label: w + " kN/m" }], marks: [{ a: 0, b: L, label: L + " m" }] }),
+      q: `A propped cantilever (fixed at A, simply supported at B) spans ${L} m with ${w} kN/m. Find the maximum positive moment.`,
       ...num(Mpos, [Mneg, w * L * L / 8 * 0.5, w * L * L / 24], 2, "kN·m"),
       solution: `R_B = 3wL/8 = ${f(R)} kN. Zero shear at x = 3L/8 = ${f(3 * L / 8)} m from B. M+ = R_B²/(2w) = 9wL²/128 = ${f(Mpos)} kN·m. (Fixed-end moment = wL²/8 = ${f(Mneg)} kN·m)` };
   }, "hard");
   add("fempt", PSAD, SD, "Indeterminate Beams", "PSAD 3.8", () => {
     const L = rnd(4, 12), a = rnd(1, L - 1), b = L - a, P = rnd(20, 200, 10), MA = P * a * b * b / (L * L), MB = P * a * a * b / (L * L);
-    return { q: `A fixed-ended beam ${L} m long carries ${P} kN at ${a} m from the left end. Find the fixed-end moment at the left end.`,
+    return { fig: fig.beam({ L, supports: [{ x: 0, type: "fixed" }, { x: L, type: "fixed" }], point: [{ x: a, label: P + " kN" }], marks: [{ a: 0, b: a, label: a + " m" }, { a: 0, b: L, label: L + " m" }] }),
+      q: `A fixed-ended beam ${L} m long carries ${P} kN at ${a} m from the left end. Find the fixed-end moment at the left end.`,
       ...num(MA, [MB, P * L / 8, P * a * b / L], 2, "kN·m"), solution: `M_A = Pab²/L² = ${P}(${a})(${b})²/${L}² = ${f(MA)} kN·m (M_B = Pa²b/L² = ${f(MB)} kN·m)` };
   }, "medium");
   add("threemom", PSAD, SD, "Structural Analysis – Continuous Beams", "PSAD 4.4", () => {
     const w = rnd(10, 40), L1 = rnd(4, 10), L2 = rnd(4, 10), M = w * (L1 ** 3 + L2 ** 3) / (8 * (L1 + L2));
-    return { q: `A two-span continuous beam (spans ${L1} m and ${L2} m, simply supported at the ends) carries ${w} kN/m on both spans. Find the moment at the middle support.`,
+    return { fig: fig.beam({ L: L1 + L2, supports: [{ x: 0, type: "pin" }, { x: L1, type: "roller" }, { x: L1 + L2, type: "roller" }], udl: [{ x1: 0, x2: L1 + L2, label: w + " kN/m" }], marks: [{ a: 0, b: L1, label: L1 + " m" }, { a: L1, b: L1 + L2, label: L2 + " m" }] }),
+      q: `A two-span continuous beam (spans ${L1} m and ${L2} m, simply supported at the ends) carries ${w} kN/m on both spans. Find the moment at the middle support.`,
       ...num(M, [w * Math.max(L1, L2) ** 2 / 8, w * (L1 * L1 + L2 * L2) / 16, w * ((L1 + L2) / 2) ** 2 / 12], 2, "kN·m"),
       solution: `Three-moment equation: 2M_B(L₁ + L₂) = −wL₁³/4 − wL₂³/4 → |M_B| = w(L₁³ + L₂³)/[8(L₁ + L₂)] = ${w}(${L1 ** 3} + ${L2 ** 3})/(8 × ${L1 + L2}) = ${f(M)} kN·m (hogging)` };
   }, "hard");
   add("overhang", PSAD, MS, "Statics – Beam Reactions", "PSAD 1.4.1", () => {
     const L = rnd(4, 10), c = rnd(1, 3), P = rnd(10, 80, 5), w = rnd(5, 30), RB = (w * L * L / 2 + P * (L + c)) / L, RA = w * L + P - RB;
-    return { q: `A beam rests on supports A and B, ${L} m apart, with a ${c} m overhang past B. It carries ${w} kN/m between the supports and ${P} kN at the overhang tip. Find the reaction at B.`,
+    return { fig: fig.beam({ L, over: c, supports: [{ x: 0, type: "pin" }, { x: L, type: "roller" }], point: [{ x: L + c, label: P + " kN" }], udl: [{ x1: 0, x2: L, label: w + " kN/m" }], marks: [{ a: 0, b: L, label: L + " m" }, { a: L, b: L + c, label: c + " m" }] }),
+      q: `A beam rests on supports A and B, ${L} m apart, with a ${c} m overhang past B. It carries ${w} kN/m between the supports and ${P} kN at the overhang tip. Find the reaction at B.`,
       ...num(RB, [RA, (w * L * L / 2 + P * L) / L, w * L / 2 + P], 2, "kN"),
       solution: `ΣM_A = 0: R_B(${L}) = ${w}(${L})(${L / 2}) + ${P}(${L + c}) → R_B = ${f(RB)} kN; R_A = ${f(RA)} kN` };
   }, "medium");
   add("trusssec", PSAD, MS, "Statics – Trusses", "PSAD 1.3.2", () => {
     const n = pickOne([4, 6, 8]), p = rnd(2, 5, 0.5), h = rnd(2, 5, 0.5), P = rnd(10, 60, 5), k = rnd(1, n / 2), R = P * (n - 1) / 2;
     const M = R * k * p - P * p * (k * (k - 1) / 2), F = M / h;
-    return { q: `A parallel-chord truss has ${n} panels of ${p} m, depth ${h} m, and ${P} kN at every interior bottom joint. Find the chord force whose moment center is the joint ${k} panel${k > 1 ? "s" : ""} from the left support.`,
+    return { fig: fig.truss({ n, p, h, P }),
+      q: `A parallel-chord truss has ${n} panels of ${p} m, depth ${h} m, and ${P} kN at every interior bottom joint. Find the chord force whose moment center is the joint ${k} panel${k > 1 ? "s" : ""} from the left support.`,
       ...num(F, [R * k * p / h, M / p, (M + P * p) / h], 2, "kN"),
       solution: `R = ${n - 1}(${P})/2 = ${f(R)} kN. M at x = ${f(k * p)} m: ${f(R)}(${f(k * p)}) ${k > 1 ? `− ${P}(${p})(${k * (k - 1) / 2})` : ""} = ${f(M)} kN·m. F = M/h = ${f(F)} kN (compression in top chord / tension in bottom chord)` };
   }, "hard");

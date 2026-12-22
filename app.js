@@ -503,6 +503,7 @@
           ${quiz.mode === "exam" ? `<span class="timer" role="timer" aria-label="Time left">${fmtTime(secondsLeft())}</span>` : ""}
         </div>
         <p class="stem">${esc(it.q.q)}</p>
+        ${it.q.fig ? `<div class="fig">${it.q.fig}</div>` : ""}
         ${it.order.map((ci, pos) => {
           let cls = "choice";
           if (reveal) {
