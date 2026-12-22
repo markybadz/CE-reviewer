@@ -13,15 +13,31 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Inhinyero" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <script>
+  (function () {
+    try {
+      var t = localStorage.getItem("ce-theme");
+      if (t) document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  })();
+</script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <h1 style="margin:0"><button class="brand" data-go="home">Inhinyero</button></h1>
+    <select id="themePick" class="theme-pick top" aria-label="Display theme">
+        <option value="auto">Auto</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="night">Night</option>
+        <option value="comfort">Eye comfort</option>
+      </select>
     <nav>
       <button class="link" data-go="home">Home</button>
       <button class="link" data-go="notes">Notes</button>
       <button class="link" data-go="stats">Progress</button>
+      <button class="link" data-go="print">Print</button>
       <button class="link" data-go="exam">Exam info</button>
       <button class="link" data-go="refs">My PDFs</button>
       <button class="link" data-go="unlock" id="navUnlock">Unlock</button>
@@ -41,6 +57,7 @@
   <script src="data/generators.js"></script>
   <script src="data/notes.js"></script>
   <script src="data/notes-view.js"></script>
+  <script src="data/print-view.js"></script>
   <script src="data/donate.js"></script>
   <script src="data/pro-loader.js"></script>
   <script src="app.js"></script>
