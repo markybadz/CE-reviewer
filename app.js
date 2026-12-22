@@ -1009,6 +1009,28 @@
     showInstall("To install on iPhone: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.");
   }
 
+  // Theme: auto / light / dark / night / eye comfort
+  (function () {
+    const sel = document.getElementById("themePick");
+    if (!sel) return;
+    const colors = { light: "#1f5fbf", dark: "#12151b", night: "#000000", comfort: "#f4ecd8" };
+    const meta = document.querySelector('meta[name="theme-color"]');
+    function apply(t) {
+      const root = document.documentElement;
+      if (t === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", t);
+      let c = colors[t];
+      if (!c) c = matchMedia("(prefers-color-scheme: dark)").matches ? colors.dark : colors.light;
+      if (meta) meta.setAttribute("content", c);
+    }
+    let cur = "auto";
+    try { cur = localStorage.getItem("ce-theme") || "auto"; } catch (e) {}
+    sel.value = cur; apply(cur);
+    sel.addEventListener("change", () => {
+      try { localStorage.setItem("ce-theme", sel.value); } catch (e) {}
+      apply(sel.value);
+    });
+  })();
+
   history.replaceState({ v: "home" }, "");
   markNav("home");
   renderHome();
