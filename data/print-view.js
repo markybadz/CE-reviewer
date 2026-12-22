@@ -7,6 +7,10 @@
   const DIFFS = { easy: "Easy", medium: "Medium", hard: "Hard" };
   const diffOf = (q) => (DIFFS[q.difficulty] ? q.difficulty : "medium");
   const IS_APK = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  // Android app: the WebView ignores window.print(), so use the app's native WebPrint plugin
+  // (android-native/MainActivity.java), which opens the system print dialog with "Save as PDF".
+  const NATIVE_PRINT = IS_APK && window.Capacitor.isPluginAvailable && window.Capacitor.isPluginAvailable("WebPrint")
+    ? (window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin("WebPrint") : window.Capacitor.Plugins.WebPrint) : null;
   const LIST_MAX = 150;
 
   const S = { subjects: null, diff: "any", source: "all", query: "", picked: new Set(), randomN: 20, title: "CE Board Practice Set", key: true, solutions: false, tags: true, shown: LIST_MAX };
@@ -60,9 +64,9 @@
         <label class="row"><input id="pTags" type="checkbox" ${S.tags ? "checked" : ""} /> Show subject, topic and difficulty on each item</label>
         <div class="actions">
           <button class="btn" id="pPrint" ${S.picked.size ? "" : "disabled"}>Print / Save as PDF (${S.picked.size})</button>
-          ${IS_APK ? `<button class="btn ghost" id="pFile" ${S.picked.size ? "" : "disabled"}>Save as file to print</button>` : ""}
+          ${IS_APK && !NATIVE_PRINT ? `<button class="btn ghost" id="pFile" ${S.picked.size ? "" : "disabled"}>Save as file to print</button>` : ""}
         </div>
-        <p class="muted small">${IS_APK ? "In the Android app, if Print does nothing, use “Save as file to print”, then open the saved file in your phone's browser and choose Print, then Save as PDF." : "In the print window, choose “Save as PDF” as the printer to get a PDF file."}</p>
+        <p class="muted small">${NATIVE_PRINT ? "In the print window, choose “Save as PDF” as the printer to get a PDF file, or pick your printer." : IS_APK ? "In the Android app, if Print does nothing, use “Save as file to print”, then open the saved file in your phone's browser and choose Print, then Save as PDF." : "In the print window, choose “Save as PDF” as the printer to get a PDF file."}</p>
       </div>
       <div id="pList">${shown.map((q) => `
         <label class="card pickrow">
@@ -153,6 +157,14 @@
     document.body.classList.add("printing");
     const done = () => { document.body.classList.remove("printing"); el.remove(); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done);
+    if (NATIVE_PRINT) {
+      // The print dialog lays the page out while it is open, so keep the sheet until the user comes back.
+      const back = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", back); setTimeout(done, 500); } };
+      setTimeout(() => document.addEventListener("visibilitychange", back), 300);
+      NATIVE_PRINT.print({ name: S.title || "Inhinyero practice set" }).catch(() => done());
+      setTimeout(() => { if (document.body.contains(el)) done(); }, 10 * 60000);
+      return;
+    }
     try { window.print(); } catch (_) { done(); }
     // Some webviews never fire afterprint, so clean up after a while anyway.
     setTimeout(() => { if (document.body.contains(el)) done(); }, 60000);
